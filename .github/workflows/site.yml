@@ -1,0 +1,74 @@
+name: Mise à jour du site
+
+on:
+  schedule:
+    - cron: "7 * * * *"      # toutes les heures
+  workflow_dispatch:          # bouton "Run workflow" pour forcer une mise à jour
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    outputs:
+      synchro: ${{ steps.synchro.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Synchroniser les biens depuis WeInvest
+        id: synchro
+        continue-on-error: true   # en cas d'échec, le site garde les dernières données valides
+        run: python scripts/sync.py
+
+      - name: Actualiser les prix du secteur (le 1er du mois)
+        run: |
+          if [ "$(date -u +%d%H)" = "0103" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python scripts/dvf.py || true
+          fi
+
+      - name: Générer le site
+        run: python scripts/build.py
+
+      - name: Enregistrer les données mises à jour
+        run: |
+          git config user.name "synchro-automatique"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "Mise à jour automatique des biens" && git push)
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4
+
+  alerte:
+    needs: [construire, publier]
+    if: needs.construire.outputs.synchro == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Signaler l'échec de la synchronisation
+        run: |
+          echo "La synchronisation avec WeInvest a échoué : le site affiche les dernières données valides."
+          exit 1   # GitHub envoie alors un e-mail d'alerte au propriétaire du dépôt

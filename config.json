@@ -1,0 +1,39 @@
+{
+  "site_url": "https://michael-binda.github.io",
+  "base_path": "",
+  "weinvest_url": "https://weinvest.fr/conseillers/michael-binda-2278",
+  "lead_endpoint": "https://script.google.com/macros/s/AKfycbwJEr6x2mwWWAxPp9ahWD8MlBk2xOAHBitjRzgIyrNttZQLdODwthkvD89XcwbBrGOm5A/exec",
+  "google_avis_url": "",
+  "nom": "Michael Binda",
+  "telephone": "07 68 63 23 51",
+  "telephone_e164": "+33768632351",
+  "email": "michael.binda@weinvest.fr",
+  "ville": "Longwy",
+  "code_postal": "54400",
+  "rsac": "948 281 795 BRIEY",
+  "photo": "https://cdn.weinvest.fr/catalog/advisors/c76738d5-0448-4d6d-a223-caa96ad7b004/avatarUrl-e4a30006.jpg",
+  "bareme_url": "https://files.netty.immo/file/company39193zxy/42712/fJ3Vs/20260301_wif_bareme_d_honaires.pdf",
+  "opinion_system_id": "23433",
+  "communes": [
+    "Longwy",
+    "Gorcy",
+    "Réhon",
+    "Mexy",
+    "Mont-Saint-Martin",
+    "Longlaville",
+    "Herserange",
+    "Saulnes",
+    "Villerupt",
+    "Villers-la-Montagne",
+    "Ville-Houdlémont",
+    "Cosnes-et-Romain",
+    "Lexy",
+    "Haucourt-Moulaine",
+    "Hussigny-Godbrange",
+    "Audun-le-Tiche"
+  ],
+  "communes_departements": [
+    "54",
+    "57"
+  ]
+}

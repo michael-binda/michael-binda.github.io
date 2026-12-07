@@ -1,0 +1,278 @@
+{
+ "mis_a_jour": "2026-12-07T00:39:21.650979+00:00",
+ "annees": [
+  2023,
+  2024,
+  2025
+ ],
+ "secteur": {
+  "maison": {
+   "median": 2355,
+   "bas": 1768,
+   "haut": 2942,
+   "ventes": 1627
+  },
+  "appartement": {
+   "median": 1965,
+   "bas": 1540,
+   "haut": 2417,
+   "ventes": 666
+  }
+ },
+ "communes": {
+  "54323": {
+   "nom": "Longwy",
+   "cp": "54400",
+   "population": 15679,
+   "maison": {
+    "median": 1946,
+    "bas": 1518,
+    "haut": 2436,
+    "ventes": 241
+   },
+   "appartement": {
+    "median": 1888,
+    "bas": 1505,
+    "haut": 2234,
+    "ventes": 212
+   }
+  },
+  "54234": {
+   "nom": "Gorcy",
+   "cp": "54730",
+   "population": 2971,
+   "maison": {
+    "median": 2754,
+    "bas": 2154,
+    "haut": 3172,
+    "ventes": 67
+   },
+   "appartement": {
+    "median": 2145,
+    "bas": 1746,
+    "haut": 2573,
+    "ventes": 16
+   }
+  },
+  "54451": {
+   "nom": "Réhon",
+   "cp": "54430",
+   "population": 3863,
+   "maison": {
+    "median": 2247,
+    "bas": 1483,
+    "haut": 2801,
+    "ventes": 107
+   },
+   "appartement": {
+    "median": 1834,
+    "bas": 1512,
+    "haut": 2168,
+    "ventes": 52
+   }
+  },
+  "54367": {
+   "nom": "Mexy",
+   "cp": "54135",
+   "population": 2300,
+   "maison": {
+    "median": 2444,
+    "bas": 2022,
+    "haut": 3034,
+    "ventes": 98
+   },
+   "appartement": {
+    "median": 1753,
+    "bas": 1331,
+    "haut": 2037,
+    "ventes": 14
+   }
+  },
+  "54382": {
+   "nom": "Mont-Saint-Martin",
+   "cp": "54350",
+   "population": 9361,
+   "maison": {
+    "median": 2155,
+    "bas": 1500,
+    "haut": 2750,
+    "ventes": 148
+   },
+   "appartement": {
+    "median": 1927,
+    "bas": 1453,
+    "haut": 2710,
+    "ventes": 46
+   }
+  },
+  "54321": {
+   "nom": "Longlaville",
+   "cp": "54810",
+   "population": 2377,
+   "maison": {
+    "median": 2270,
+    "bas": 1554,
+    "haut": 2925,
+    "ventes": 56
+   },
+   "appartement": {
+    "median": 2266,
+    "bas": 1547,
+    "haut": 2603,
+    "ventes": 18
+   }
+  },
+  "54261": {
+   "nom": "Herserange",
+   "cp": "54440",
+   "population": 4170,
+   "maison": {
+    "median": 1939,
+    "bas": 1514,
+    "haut": 2412,
+    "ventes": 110
+   },
+   "appartement": {
+    "median": 1901,
+    "bas": 1341,
+    "haut": 2263,
+    "ventes": 58
+   }
+  },
+  "54493": {
+   "nom": "Saulnes",
+   "cp": "54650",
+   "population": 2259,
+   "maison": {
+    "median": 2075,
+    "bas": 1711,
+    "haut": 2571,
+    "ventes": 91
+   },
+   "appartement": {
+    "median": 1872,
+    "bas": 915,
+    "haut": 2101,
+    "ventes": 25
+   }
+  },
+  "54580": {
+   "nom": "Villerupt",
+   "cp": "54190",
+   "population": 10102,
+   "maison": {
+    "median": 2673,
+    "bas": 2106,
+    "haut": 3129,
+    "ventes": 318
+   },
+   "appartement": {
+    "median": 1847,
+    "bas": 1529,
+    "haut": 2233,
+    "ventes": 117
+   }
+  },
+  "54575": {
+   "nom": "Villers-la-Montagne",
+   "cp": "54920",
+   "population": 1570,
+   "maison": {
+    "median": 2290,
+    "bas": 1770,
+    "haut": 3191,
+    "ventes": 38
+   },
+   "appartement": {
+    "median": 2351,
+    "bas": 2018,
+    "haut": 2856,
+    "ventes": 8
+   }
+  },
+  "54572": {
+   "nom": "Ville-Houdlémont",
+   "cp": "54730",
+   "population": 772,
+   "maison": {
+    "median": 2523,
+    "bas": 1956,
+    "haut": 3132,
+    "ventes": 20
+   }
+  },
+  "54138": {
+   "nom": "Cosnes-et-Romain",
+   "cp": "54400",
+   "population": 2802,
+   "maison": {
+    "median": 2618,
+    "bas": 1762,
+    "haut": 3021,
+    "ventes": 65
+   },
+   "appartement": {
+    "median": 2588,
+    "bas": 2434,
+    "haut": 3094,
+    "ventes": 24
+   }
+  },
+  "54314": {
+   "nom": "Lexy",
+   "cp": "54720",
+   "population": 3904,
+   "maison": {
+    "median": 2756,
+    "bas": 2500,
+    "haut": 3374,
+    "ventes": 79
+   },
+   "appartement": {
+    "median": 2834,
+    "bas": 2585,
+    "haut": 3219,
+    "ventes": 18
+   }
+  },
+  "54254": {
+   "nom": "Haucourt-Moulaine",
+   "cp": "54860",
+   "population": 3495,
+   "maison": {
+    "median": 2435,
+    "bas": 2078,
+    "haut": 2934,
+    "ventes": 84
+   },
+   "appartement": {
+    "median": 1891,
+    "bas": 1716,
+    "haut": 3046,
+    "ventes": 16
+   }
+  },
+  "54270": {
+   "nom": "Hussigny-Godbrange",
+   "cp": "54590",
+   "population": 3912,
+   "maison": {
+    "median": 2713,
+    "bas": 2035,
+    "haut": 3352,
+    "ventes": 105
+   },
+   "appartement": {
+    "median": 2692,
+    "bas": 2209,
+    "haut": 3239,
+    "ventes": 42
+   }
+  },
+  "57038": {
+   "nom": "Audun-le-Tiche",
+   "cp": "57390",
+   "population": 7356
+  }
+ }
+}
