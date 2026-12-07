@@ -752,6 +752,8 @@ def extras():
          f'<p><a class="btn btn-cta" href="{u("/biens/")}">Voir les biens à vendre</a></p></div></section>', noindex=True)
     urls = "".join(f"<url><loc>{e(SITE + B + p)}</loc><lastmod>{NOW.strftime('%Y-%m-%d')}</lastmod><priority>{pr}</priority></url>" for p, pr in PAGES)
     (DIST / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>', encoding="utf-8")
+    # Fichier de validation Google Search Console (ne pas supprimer)
+    (DIST / "google1a13c38b62c0cc23.html").write_text("google-site-verification: google1a13c38b62c0cc23.html", encoding="utf-8")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE + B}/sitemap.xml\n", encoding="utf-8")
     (DIST / "assets" / "favicon.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#172C40"/>'
