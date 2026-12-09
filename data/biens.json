@@ -1,5 +1,5 @@
 {
- "mis_a_jour": "2026-12-09T17:36:00.369126+00:00",
+ "mis_a_jour": "2026-12-09T19:06:09.222934+00:00",
  "source": "https://weinvest.fr/conseillers/michael-binda-2278",
  "biens": [
   {
@@ -15,15 +15,15 @@
    "chambres": 1,
    "dpe": "D",
    "photos": [
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/00-6433c9fe.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/01-b29547ec.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/02-faa0ec5f.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/03-baf1cb53.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/04-f92881f5.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/05-13dc54d2.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/06-25930444.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/07-5acf895f.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/08-4c21dd8e.jpg"
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/00-2a5638c6.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/01-b692bb2e.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/02-0e498897.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/03-9de8ab81.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/04-586fba89.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/05-2874ebab.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/06-a9eaa6c9.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/07-c6bd4109.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/ba05969c-2e7c-4927-abfd-9fc06b484eab/08-fba44354.jpg"
    ],
    "titre": "Appartement 4 pièces à Hettange-Grande",
    "date_publication": "2026-07-31T10:22:50.311Z",
@@ -47,7 +47,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 159,
    "ges_kg": 33,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -77,7 +77,7 @@
    },
    "reference": "VT12900",
    "prix_mention": "honoraires inclus",
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -132,7 +132,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 188,
    "ges_kg": 57,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -185,7 +185,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 77,
    "ges_kg": 16,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -221,7 +221,7 @@
    },
    "reference": "VT12914",
    "prix_mention": "honoraires inclus",
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -281,7 +281,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 201,
    "ges_kg": 27,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -333,7 +333,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 223,
    "ges_kg": 49,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -384,7 +384,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 211,
    "ges_kg": 45,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -400,12 +400,12 @@
    "chambres": 3,
    "dpe": "E",
    "photos": [
-    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/00-5a12f010.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/01-25f8df1a.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/02-0fae94cb.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/03-ff0c0e47.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/04-f9f2361e.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/05-27173eb5.jpg"
+    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/00-c011de77.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/01-a0cef4dd.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/02-789da721.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/03-4e1cc1fd.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/04-0b254a28.jpg",
+    "https://cdn.weinvest.fr/catalog/properties/73b1deac-4b5c-4b69-bd9a-31b95701a2e1/05-e3e51702.jpg"
    ],
    "titre": "Appartement 4 pièces à Mont-Saint-Martin",
    "date_publication": "2026-07-31T10:05:33.104Z",
@@ -431,7 +431,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 275,
    "ges_kg": 60,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -484,7 +484,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 208,
    "ges_kg": 8,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -537,7 +537,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 244,
    "ges_kg": 77,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -590,7 +590,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 284,
    "ges_kg": 89,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -640,7 +640,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 332,
    "ges_kg": 71,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -686,7 +686,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 215,
    "ges_kg": 30,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -736,7 +736,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 242,
    "ges_kg": 9,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -786,7 +786,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 137,
    "ges_kg": 21,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -830,7 +830,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 179,
    "ges_kg": 37,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -888,7 +888,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 172,
    "ges_kg": 32,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
@@ -947,7 +947,7 @@
    "prix_mention": "honoraires inclus",
    "dpe_kwh": 147,
    "ges_kg": 25,
-   "detail_lu": "2026-12-09T05:38:34.095968+00:00",
+   "detail_lu": "2026-12-09T19:06:09.222934+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
