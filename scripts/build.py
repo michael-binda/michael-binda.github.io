@@ -584,7 +584,7 @@ def estimation():
     scripts = f'<script>window.PRIX={json.dumps(prix_js, ensure_ascii=False)};</script><script src="{u("/assets/estimation.js")}?v={VERSION}" defer></script>'
     page("/estimation/", f"Estimation immobilière gratuite à {VILLE} en 2 minutes — {NOM}",
          f"Estimez gratuitement votre maison ou appartement à {VILLE} et environs. Fourchette de prix fondée sur les ventes réelles de votre commune, affinée par {NOM}.",
-         body, scripts=scripts, priority="0.95")
+         body, scripts=scripts, priority="0.95", og_image=SITE + B + "/assets/partage-estimation.jpg")
 
 
 def vendre():
