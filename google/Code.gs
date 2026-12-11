@@ -34,7 +34,7 @@ function doPost(e) {
   }));
 
   var client = (d.email && d.type !== 'test-interne') ? reponseClient(d, deja) : null;
-  if (client) MailApp.sendEmail({ to: d.email, subject: client.sujet, body: client.corps, name: NOM });
+  if (client) MailApp.sendEmail({ to: d.email, subject: client.sujet, body: client.corps, htmlBody: enHtml(client.corps), name: NOM });
 
   var titre = TITRES[d.type] || d.type;
   var lignes = COLONNES.filter(function (c) { return d[c]; }).map(function (c) { return c + ' : ' + d[c]; });
@@ -124,7 +124,25 @@ function reponseClient(d, deja) {
 function mettreEnForme(bonjour, paragraphes) {
   return bonjour + '\n\n' + paragraphes.join('\n\n') +
     '\n\nVous pouvez aussi me joindre directement au ' + TELEPHONE + '.' +
-    '\n\nÀ très bientôt,\n' + NOM + '\nConseiller en immobilier We Invest, Longwy\n' + TELEPHONE + '\n' + SITE;
+    '\n\nCordialement,\nMichael\n\n' + NOM + ' — Conseiller en immobilier We Invest\n' + TELEPHONE + '\n' + SITE;
+}
+
+/* Signature habituelle de Gmail (carte We Invest + bannière). */
+var SIGNATURE_HTML =
+  '<p style="margin:0 0 25px;line-height:1.8;color:#000;font-family:sans-serif;font-size:14px">Cordialement,<br>Michael</p>' +
+  '<p style="margin:0 0 25px"><a href="https://card.weinvest.fr/weinvest/michael.binda" target="_blank" style="text-decoration:none;border:0">' +
+  '<img src="https://card.weinvest.fr/cdn/mail/ca1f52c1ff4a1c6592cb9ef916ba8641.png?v=1782836429" width="450" alt="Michael Binda" style="display:block;width:450px;height:auto;border:0"></a></p>' +
+  '<p style="margin:0 0 25px"><a href="https://card.weinvest.fr/special/weinvest/michael.binda" target="_blank" style="text-decoration:none;border:0">' +
+  '<img src="https://card.weinvest.fr/cdn/mail/bann-ca1f52c1ff4a1c6592cb9ef916ba8641.png?v=1782836429" width="450" alt="We Invest" style="display:block;width:450px;height:auto;border:0"></a></p>';
+
+/* Version mise en page du mail : même texte, avec la signature habituelle à la place de la signature texte. */
+function enHtml(corps) {
+  var texte = corps.split('\n\nCordialement,')[0];
+  var echappe = texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1">$1</a>');
+  return '<div style="font-family:sans-serif;font-size:14px;line-height:1.6;color:#000">' +
+    echappe.split('\n\n').map(function (b) { return '<p style="margin:0 0 14px">' + b.replace(/\n/g, '<br>') + '</p>'; }).join('') +
+    '</div>' + SIGNATURE_HTML;
 }
 
 /* ---------- Note pour vous en tête du mail ---------- */
@@ -158,5 +176,5 @@ function essaiReponse() {
     estimation_basse: 250000, estimation_haute: 330000, delai: 'Dans les 6 mois', proprietaire: 'Héritier ou membre de la famille',
     dpe: 'fg', etat: 'rafraichir' };
   var r = reponseClient(exemple, 1);
-  MailApp.sendEmail({ to: moi, subject: '[ESSAI] ' + r.sujet, body: r.corps, name: NOM });
+  MailApp.sendEmail({ to: moi, subject: '[ESSAI] ' + r.sujet, body: r.corps, htmlBody: enHtml(r.corps), name: NOM });
 }
