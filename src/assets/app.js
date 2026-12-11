@@ -8,7 +8,8 @@
   var provenance = '';
   try {
     var params = new URLSearchParams(location.search);
-    provenance = (params.get('src') || params.get('utm_source') || '').replace(/[^\w-]/g, '').slice(0, 30);
+    provenance = (params.get('src') || params.get('utm_source') || (params.get('fbclid') ? 'facebook' : '') ||
+      (params.get('gclid') ? 'google-ads' : '')).replace(/[^\w-]/g, '').slice(0, 30);
     if (provenance) sessionStorage.setItem('provenance', provenance);
     else provenance = sessionStorage.getItem('provenance') || '';
   } catch (e) { /* navigateur sans stockage : pas de provenance */ }
