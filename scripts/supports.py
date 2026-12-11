@@ -77,7 +77,7 @@ def flyer(name, src, kicker, title_lines, intro):
     fy = H - 330
     d.rectangle([0,fy,W,H], fill=PAPER)
     text_c(d, fy+45, "Michael Binda · Conseiller immobilier à Longwy", F("Bold",62), INK)
-    text_c(d, fy+130, "07 68 63 23 51  ·  michael.binda@weinvest.fr", F("SemiBold",56), BLUE)
+    text_c(d, fy+130, "07 68 63 23 51  ·  michael.b@weinvest.fr", F("SemiBold",56), BLUE)
     legal = ("Agent commercial immobilier indépendant, RSAC 948 281 795 Briey, mandataire du réseau We Invest France "
              "(WIF GROUP SAS, carte pro. CPI 7701 2026 000 000 003, CCI Seine-et-Marne). Ne pas jeter sur la voie publique.")
     ly = fy+215
