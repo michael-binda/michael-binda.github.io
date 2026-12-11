@@ -13,7 +13,8 @@ var TELEPHONE = '07 68 63 23 51';
 var SITE = 'https://michaelbinda-immobilier.fr';
 var COLONNES = ['date', 'type', 'prenom', 'nom', 'tel', 'email', 'adresse', 'ville', 'code_postal', 'bien',
   'surface', 'pieces', 'terrain', 'etat', 'dpe', 'garage', 'exterieur', 'constructible', 'delai', 'proprietaire',
-  'estimation_basse', 'estimation_haute', 'creneau', 'commune', 'bien_url', 'message', 'consentement', 'page'];
+  'estimation_basse', 'estimation_haute', 'creneau', 'commune', 'bien_url', 'message', 'consentement', 'page',
+  'statut', 'relance_1', 'relance_2'];
 var TITRES = {
   'estimation': 'Estimation en ligne', 'rendez-vous': 'DEMANDE DE RAPPEL après estimation', 'visite': 'Demande de visite',
   'vente': 'Projet de vente', 'contact': 'Message de contact', 'estimation-commune': 'Demande d’estimation sur place'
@@ -30,6 +31,7 @@ function doPost(e) {
   feuille.appendRow(COLONNES.map(function (c) {
     var v = d[c] === undefined ? '' : String(d[c]);
     if (c === 'tel' && v) return "'" + v;           // garde le 0 du numéro
+    if (c === 'statut') return 'Nouveau';
     return /^[=+\-@]/.test(v) ? "'" + v : v;        // empêche l'exécution de formules
   }));
 
@@ -154,6 +156,7 @@ function conseilPourMoi(d, deja) {
   if (d.proprietaire === 'Futur acquéreur') n.push('C’est un acheteur, pas un vendeur.');
   if (deja > 0) n.push('Déjà ' + deja + ' autre(s) demande(s) avec cet e-mail cette semaine.');
   if (d.delai === 'Je me renseigne' || d.delai === 'Dans plus de 6 mois') n.push('Projet lointain : relance douce, proposer une visite sans engagement.');
+  if (RELANCE_TYPES.indexOf(d.type) >= 0 && d.email) n.push('Après votre appel, changez le statut dans « Leads site » : les relances automatiques s’arrêtent.');
   return n.length ? '👉 ' + n.join('\n👉 ') : '👉 Demande standard.';
 }
 
@@ -165,6 +168,78 @@ function demandesRecentes(feuille, email) {
     return String(r[5]).toLowerCase() === String(email).toLowerCase() && new Date(r[0]).getTime() > limite;
   }).length;
 }
+
+/* ---------- Relances automatiques ----------
+ * Déclencheur quotidien (9 h) sur la fonction relances.
+ * Relance 1 : 3 jours après la demande. Relance 2 : 10 jours après.
+ * Seulement si le statut est vide, « Nouveau » ou « Injoignable », et jamais le week-end.
+ */
+var RELANCE_TYPES = ['estimation', 'estimation-commune', 'vente', 'rendez-vous'];
+var STATUTS_A_RELANCER = ['', 'Nouveau', 'Injoignable'];
+
+function relances() { return lancerRelances(false); }
+
+function lancerRelances(simulation) {
+  var jour = Number(Utilities.formatDate(new Date(), 'Europe/Paris', 'u'));
+  if (!simulation && jour >= 6) return [];
+  var feuille = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Leads');
+  if (!feuille || feuille.getLastRow() < 2) return [];
+  var vals = feuille.getRange(1, 1, feuille.getLastRow(), feuille.getLastColumn()).getValues();
+  var col = {}; vals[0].forEach(function (t, i) { col[t] = i; });
+  var maintenant = Date.now(), JOUR = 24 * 3600 * 1000;
+  var faits = {}, envoyes = [];
+  for (var i = 1; i < vals.length; i++) {
+    var r = vals[i], email = String(r[col.email] || '').trim().toLowerCase();
+    var date = new Date(r[col.date]).getTime();
+    if (!email || isNaN(date) || faits[email]) continue;
+    if (RELANCE_TYPES.indexOf(String(r[col.type])) < 0) continue;
+    if (STATUTS_A_RELANCER.indexOf(String(r[col.statut] || '').trim()) < 0) continue;
+    var age = (maintenant - date) / JOUR, n = 0;
+    if (!r[col.relance_1] && age >= 3 && age < 9) n = 1;
+    else if (!r[col.relance_2] && age >= 10 && age < 20) n = 2;
+    if (!n) continue;
+    var plusieurs = vals.filter(function (x, k) { return k > 0 && String(x[col.email] || '').trim().toLowerCase() === email; }).length > 1;
+    var mail = texteRelance(n, r, col, plusieurs);
+    faits[email] = true;
+    envoyes.push(r[col.prenom] + ' ' + r[col.nom] + ' (' + email + ') : relance ' + n);
+    if (simulation) { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[ESSAI relance ' + n + '] ' + mail.sujet,
+      body: mail.corps, htmlBody: enHtml(mail.corps), name: NOM }); continue; }
+    MailApp.sendEmail({ to: email, subject: mail.sujet, body: mail.corps, htmlBody: enHtml(mail.corps), name: NOM });
+    var cle = n === 1 ? 'relance_1' : 'relance_2';
+    for (var j = 1; j < vals.length; j++) {
+      if (String(vals[j][col.email] || '').trim().toLowerCase() === email) {
+        feuille.getRange(j + 1, col[cle] + 1).setValue(Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy'));
+      }
+    }
+  }
+  if (envoyes.length && !simulation) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(),
+    subject: '📨 Relances envoyées aujourd’hui (' + envoyes.length + ')',
+    body: envoyes.join('\n') + '\n\nPensez à mettre à jour le statut dans « Leads site » après vos appels.' });
+  return envoyes;
+}
+
+function texteRelance(n, r, col, plusieurs) {
+  var prenom = String(r[col.prenom] || '').trim();
+  var bien = { maison: 'votre maison', appartement: 'votre appartement', terrain: 'votre terrain' }[r[col.bien]] || 'votre bien';
+  var ville = r[col.ville] || r[col.commune] || '';
+  var objet = plusieurs ? 'vos biens' : bien + (ville ? ' à ' + ville : '');
+  var p = [];
+  if (n === 1) {
+    p.push('Je reviens vers vous au sujet de ' + (plusieurs ? 'vos demandes d’estimation pour vos biens' : 'votre demande d’estimation pour ' + objet) + '.');
+    p.push('Avez-vous eu le temps de regarder la première fourchette ? Je serais ravi d’en parler avec vous et de répondre à vos questions : ' +
+      'prix du marché dans votre secteur, délais de vente, démarches.');
+    p.push('Le plus simple est de me dire quand vous êtes disponible, en répondant simplement à ce mail.');
+    return { sujet: (plusieurs ? 'Vos estimations' : 'Votre estimation' + (ville ? ' à ' + ville : '')) + ' — ' + NOM, corps: mettreEnForme('Bonjour ' + prenom + ',', p) };
+  }
+  p.push('Je me permets une dernière relance concernant ' + objet + '.');
+  p.push('Si vous le souhaitez, je peux passer voir le bien pour affiner l’estimation : c’est gratuit, sans engagement, ' +
+    'et cela dure en général une petite heure. Vous repartez avec un prix argumenté, basé sur les ventes récentes autour de chez vous.');
+  p.push('Si votre projet a changé ou n’est plus d’actualité, dites-le-moi simplement : je ne vous relancerai plus.');
+  return { sujet: 'Une visite gratuite pour affiner votre estimation ? — ' + NOM, corps: mettreEnForme('Bonjour ' + prenom + ',', p) };
+}
+
+/* Essai depuis l'éditeur : montre les relances qui partiraient aujourd'hui, envoyées à vous-même uniquement. */
+function essaiRelances() { Logger.log(lancerRelances(true)); }
 
 function euros(n) { return Number(n).toLocaleString('fr-FR') + ' €'; }
 function reponse(t) { return ContentService.createTextOutput(t); }
