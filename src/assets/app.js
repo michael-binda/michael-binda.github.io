@@ -4,10 +4,19 @@
   var SITE = window.SITE || {};
   document.documentElement.classList.remove('no-js');
 
+  /* --- Provenance du visiteur (?src=flyer, ?src=google…), gardée pendant la visite --- */
+  var provenance = '';
+  try {
+    var params = new URLSearchParams(location.search);
+    provenance = (params.get('src') || params.get('utm_source') || '').replace(/[^\w-]/g, '').slice(0, 30);
+    if (provenance) sessionStorage.setItem('provenance', provenance);
+    else provenance = sessionStorage.getItem('provenance') || '';
+  } catch (e) { /* navigateur sans stockage : pas de provenance */ }
+
   /* --- Envoi d'un lead (vers le script Google relié à la feuille de calcul) --- */
   window.sendLead = function (data) {
     data.date = new Date().toISOString();
-    data.page = location.pathname;
+    data.page = location.pathname + (provenance ? ' (via ' + provenance + ')' : '');
     if (!SITE.leadEndpoint) {
       // Mode démonstration : aucun point de réception n'est encore configuré.
       console.info('[lead non envoyé : lead_endpoint vide dans config.json]', data);
