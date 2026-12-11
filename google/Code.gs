@@ -1,14 +1,16 @@
 /**
  * Réception des demandes du site (estimations, contacts, visites).
  * À coller dans Extensions > Apps Script d'une feuille Google Sheets, puis
- * Déployer > Nouveau déploiement > Application Web > Exécuter en tant que "Moi",
+ * Déployer > Gérer les déploiements > Modifier > Nouvelle version (l'adresse ne change pas).
+ * Première installation : Déployer > Nouveau déploiement > Application Web > Exécuter en tant que "Moi",
  * accès "Tout le monde". L'adresse obtenue va dans config.json (lead_endpoint).
  *
- * Chaque demande : une ligne dans l'onglet "Leads", un e-mail pour vous,
- * un e-mail de confirmation pour la personne.
+ * Chaque demande : une ligne dans l'onglet "Leads", un e-mail pour vous (avec la réponse envoyée),
+ * et une réponse adaptée pour la personne (délai du projet, situation, type de bien, DPE…).
  */
 var NOM = 'Michael Binda';
 var TELEPHONE = '07 68 63 23 51';
+var SITE = 'https://michaelbinda-immobilier.fr';
 var COLONNES = ['date', 'type', 'prenom', 'nom', 'tel', 'email', 'adresse', 'ville', 'code_postal', 'bien',
   'surface', 'pieces', 'terrain', 'etat', 'dpe', 'garage', 'exterieur', 'constructible', 'delai', 'proprietaire',
   'estimation_basse', 'estimation_haute', 'creneau', 'commune', 'bien_url', 'message', 'consentement', 'page'];
@@ -24,33 +26,137 @@ function doPost(e) {
   var classeur = SpreadsheetApp.getActiveSpreadsheet();
   var feuille = classeur.getSheetByName('Leads') || classeur.insertSheet('Leads');
   if (feuille.getLastRow() === 0) { feuille.appendRow(COLONNES); feuille.setFrozenRows(1); }
+  var deja = demandesRecentes(feuille, d.email);
   feuille.appendRow(COLONNES.map(function (c) {
     var v = d[c] === undefined ? '' : String(d[c]);
-    return /^[=+\-@]/.test(v) ? "'" + v : v;   // empêche l'exécution de formules
+    if (c === 'tel' && v) return "'" + v;           // garde le 0 du numéro
+    return /^[=+\-@]/.test(v) ? "'" + v : v;        // empêche l'exécution de formules
   }));
+
+  var client = (d.email && d.type !== 'test-interne') ? reponseClient(d, deja) : null;
+  if (client) MailApp.sendEmail({ to: d.email, subject: client.sujet, body: client.corps, name: NOM });
 
   var titre = TITRES[d.type] || d.type;
   var lignes = COLONNES.filter(function (c) { return d[c]; }).map(function (c) { return c + ' : ' + d[c]; });
   var fourchette = d.estimation_basse ? ' — ' + euros(d.estimation_basse) + ' à ' + euros(d.estimation_haute) : '';
+  var urgent = d.delai === 'Dès que possible' || d.type === 'rendez-vous' || d.type === 'visite';
   MailApp.sendEmail({
     to: Session.getEffectiveUser().getEmail(),
     replyTo: d.email || undefined,
-    subject: '🏠 ' + titre + ' : ' + (d.prenom || '') + ' ' + (d.nom || '') + (d.ville ? ' (' + d.ville + ')' : '') + fourchette,
-    body: lignes.join('\n')
+    subject: (urgent ? '🔥 ' : '🏠 ') + titre + ' : ' + (d.prenom || '') + ' ' + (d.nom || '') +
+      (d.ville ? ' (' + d.ville + ')' : '') + fourchette,
+    body: conseilPourMoi(d, deja) + '\n\n' + lignes.join('\n') +
+      (client ? '\n\n———— Réponse automatique envoyée à ' + d.email + ' ————\nObjet : ' + client.sujet + '\n\n' + client.corps
+              : '\n\n(Aucune réponse automatique : pas d’adresse e-mail.)')
   });
-
-  if (d.email && d.type !== 'rendez-vous') {
-    var corps = 'Bonjour ' + (d.prenom || '') + ',\n\nJ’ai bien reçu votre demande et je vous rappelle sous 24 h ouvrées.\n';
-    if (d.estimation_basse) {
-      corps += '\nVotre première estimation : entre ' + euros(d.estimation_basse) + ' et ' + euros(d.estimation_haute) + '.\n' +
-        'Cette fourchette est indicative : elle s’appuie sur les ventes réelles de votre commune, mais seule une visite ' +
-        'permet de fixer le bon prix. Je vous propose de l’affiner gratuitement chez vous.\n';
-    }
-    corps += '\nÀ très bientôt,\n' + NOM + '\nConseiller en immobilier We Invest\n' + TELEPHONE;
-    MailApp.sendEmail({ to: d.email, subject: 'Votre demande a bien été reçue — ' + NOM, body: corps, name: NOM });
-  }
   return reponse('ok');
+}
+
+/* ---------- Réponse adaptée pour la personne ---------- */
+function reponseClient(d, deja) {
+  var p = [];
+  var bonjour = 'Bonjour ' + (d.prenom ? d.prenom.trim() : '') + ',';
+  var rappel = d.creneau ? d.creneau.charAt(0).toLowerCase() + d.creneau.slice(1) : 'sous 24 h ouvrées';
+
+  if (d.type === 'estimation') {
+    var bien = { maison: 'votre maison', appartement: 'votre appartement', terrain: 'votre terrain' }[d.bien] || 'votre bien';
+    p.push('Merci pour votre demande d’estimation pour ' + bien + (d.ville ? ' à ' + d.ville : '') +
+      (d.surface && d.bien !== 'terrain' ? ' (' + d.surface + ' m²)' : '') + '.');
+    if (deja > 0) p.push('J’ai bien vu vos ' + (deja + 1) + ' demandes : nous ferons le point sur l’ensemble lors de mon appel.');
+    if (d.estimation_basse) {
+      p.push('Votre première fourchette : entre ' + euros(d.estimation_basse) + ' et ' + euros(d.estimation_haute) + '.\n' +
+        'Elle s’appuie sur les ventes réellement conclues dans votre secteur. C’est une première indication : ' +
+        'seule une visite permet de fixer le bon prix.');
+      var ecart = (Number(d.estimation_haute) - Number(d.estimation_basse)) / Number(d.estimation_basse);
+      if (ecart > 0.25) p.push('La fourchette est assez large : ce que le formulaire ne voit pas (travaux réalisés, exposition, ' +
+        'vue, qualité des finitions…) fera la différence. C’est justement ce que je regarde lors d’une visite.');
+    }
+    if (d.proprietaire === 'Héritier ou membre de la famille') {
+      p.push('Dans le cadre d’une succession, je peux aussi vous accompagner sur les démarches : échanges avec le notaire, ' +
+        'accord entre les héritiers, préparation du bien avant la mise en vente.');
+    } else if (d.proprietaire === 'Futur acquéreur') {
+      p.push('Vous envisagez d’acheter ce bien : je peux vous aider à vérifier que le prix demandé correspond au marché, ' +
+        'et vous envoyer les biens comparables que j’ai en vente.');
+    }
+    if (d.bien === 'maison' && (d.dpe === 'fg' || d.dpe === 'e')) {
+      p.push('Votre maison est classée ' + (d.dpe === 'e' ? 'E' : 'F ou G') + ' au DPE : dans ce cas, un audit énergétique ' +
+        'est obligatoire pour la mettre en vente. Je vous explique comment l’obtenir simplement.');
+    }
+    if (d.etat === 'renover') p.push('Un bien à rénover se vend aussi très bien : beaucoup d’acheteurs cherchent justement ' +
+      'un bien à leur goût. Tout se joue sur le bon prix de départ.');
+    p.push({
+      'Dès que possible': 'Vous souhaitez vendre rapidement : je vous appelle ' + rappel + ' pour fixer une visite dans les prochains jours. ' +
+        'Un prix juste dès la mise en vente, c’est ce qui fait gagner le plus de temps.',
+      'Dans les 6 mois': 'Votre projet est prévu dans les prochains mois : c’est le bon moment pour préparer la vente ' +
+        '(diagnostics, documents, petits travaux qui valent le coup). Je vous appelle ' + rappel + ' pour en parler.',
+      'Dans plus de 6 mois': 'Votre projet est encore lointain, rien ne presse. Je peux passer affiner l’estimation gratuitement ' +
+        'et sans engagement, puis vous tenir au courant de l’évolution des prix dans votre secteur.',
+      'Je me renseigne': 'Vous vous renseignez, et c’est une très bonne démarche. Si vous le souhaitez, je peux passer ' +
+        'affiner ce chiffre gratuitement, sans aucun engagement de votre part.'
+    }[d.delai] || 'Je vous appelle ' + rappel + ' pour en parler et, si vous le souhaitez, passer affiner l’estimation gratuitement.');
+    return { sujet: 'Votre estimation' + (d.ville ? ' à ' + d.ville : '') + ' — ' + NOM, corps: mettreEnForme(bonjour, p) };
+  }
+
+  if (d.type === 'rendez-vous') {
+    p.push('C’est noté : je vous rappelle ' + rappel + (d.tel ? ' au ' + d.tel : '') + ' pour convenir d’une visite de votre bien.');
+    p.push('Elle est gratuite et sans engagement, et dure en général une petite heure.');
+    return { sujet: 'C’est noté, je vous rappelle — ' + NOM, corps: mettreEnForme(bonjour, p) };
+  }
+
+  if (d.type === 'visite') {
+    p.push('Merci pour votre intérêt' + (d.bien_url ? ' pour ce bien :\n' + d.bien_url : '.'));
+    p.push('Je vous recontacte sous 24 h ouvrées pour organiser la visite.');
+    p.push('Pour gagner du temps, préparez si possible une simulation de financement ou un accord de principe de votre banque : ' +
+      'c’est souvent demandé par les vendeurs, et cela rend votre offre plus solide.');
+    return { sujet: 'Votre demande de visite — ' + NOM, corps: mettreEnForme(bonjour, p) };
+  }
+
+  if (d.type === 'vente' || d.type === 'estimation-commune') {
+    p.push('Merci pour votre message concernant votre projet de vente' + (d.commune || d.ville ? ' à ' + (d.commune || d.ville) : '') + '.');
+    p.push('Je vous rappelle ' + rappel + ' pour en parler et convenir d’une estimation gratuite chez vous.');
+    return { sujet: 'Votre projet de vente — ' + NOM, corps: mettreEnForme(bonjour, p) };
+  }
+
+  p.push('J’ai bien reçu votre message et je vous réponds sous 24 h ouvrées.');
+  return { sujet: 'Votre message a bien été reçu — ' + NOM, corps: mettreEnForme(bonjour, p) };
+}
+
+function mettreEnForme(bonjour, paragraphes) {
+  return bonjour + '\n\n' + paragraphes.join('\n\n') +
+    '\n\nVous pouvez aussi me joindre directement au ' + TELEPHONE + '.' +
+    '\n\nÀ très bientôt,\n' + NOM + '\nConseiller en immobilier We Invest, Longwy\n' + TELEPHONE + '\n' + SITE;
+}
+
+/* ---------- Note pour vous en tête du mail ---------- */
+function conseilPourMoi(d, deja) {
+  var n = [];
+  if (d.delai === 'Dès que possible') n.push('Projet URGENT : à rappeler en priorité.');
+  if (d.type === 'rendez-vous') n.push('La personne demande à être rappelée' + (d.creneau ? ' (' + d.creneau.toLowerCase() + ')' : '') + '.');
+  if (d.proprietaire === 'Héritier ou membre de la famille') n.push('Succession : prévoir notaire et accord des héritiers.');
+  if (d.proprietaire === 'Futur acquéreur') n.push('C’est un acheteur, pas un vendeur.');
+  if (deja > 0) n.push('Déjà ' + deja + ' autre(s) demande(s) avec cet e-mail cette semaine.');
+  if (d.delai === 'Je me renseigne' || d.delai === 'Dans plus de 6 mois') n.push('Projet lointain : relance douce, proposer une visite sans engagement.');
+  return n.length ? '👉 ' + n.join('\n👉 ') : '👉 Demande standard.';
+}
+
+function demandesRecentes(feuille, email) {
+  if (!email || feuille.getLastRow() < 2) return 0;
+  var vals = feuille.getRange(2, 1, feuille.getLastRow() - 1, 6).getValues();
+  var limite = Date.now() - 7 * 24 * 3600 * 1000;
+  return vals.filter(function (r) {
+    return String(r[5]).toLowerCase() === String(email).toLowerCase() && new Date(r[0]).getTime() > limite;
+  }).length;
 }
 
 function euros(n) { return Number(n).toLocaleString('fr-FR') + ' €'; }
 function reponse(t) { return ContentService.createTextOutput(t); }
+
+/* Essai depuis l'éditeur : envoie à vous-même un exemple de réponse, sans rien écrire dans la feuille. */
+function essaiReponse() {
+  var moi = Session.getEffectiveUser().getEmail();
+  var exemple = { type: 'estimation', prenom: 'Michael', email: moi, ville: 'Gorcy', bien: 'maison', surface: '150',
+    estimation_basse: 250000, estimation_haute: 330000, delai: 'Dans les 6 mois', proprietaire: 'Héritier ou membre de la famille',
+    dpe: 'fg', etat: 'rafraichir' };
+  var r = reponseClient(exemple, 1);
+  MailApp.sendEmail({ to: moi, subject: '[ESSAI] ' + r.sujet, body: r.corps, name: NOM });
+}
