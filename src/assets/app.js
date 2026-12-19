@@ -4,20 +4,53 @@
   var SITE = window.SITE || {};
   document.documentElement.classList.remove('no-js');
 
-  /* --- Provenance du visiteur (?src=flyer, ?src=google…), gardée pendant la visite --- */
-  var provenance = '';
+  /* --- Provenance du visiteur, gardée le temps de la visite ---
+     Mesure de conversion sans traceur : rien n'est envoyé à un service tiers, aucun cookie n'est posé.
+     La provenance reste dans l'onglet (sessionStorage, effacé à sa fermeture) et ne quitte le navigateur
+     qu'avec une demande que la personne envoie elle-même, après avoir coché la case de consentement. */
+  var clean = function (v, n) { return String(v || '').replace(/[^\w\-.\/]/g, '').slice(0, n || 40); };
+  var origineDuReferent = function (host) {
+    if (/(^|\.)(facebook\.com|fb\.com|fb\.me)$/.test(host)) return 'facebook';
+    if (/(^|\.)instagram\.com$/.test(host)) return 'instagram';
+    if (/(^|\.)google\.[a-z.]+$/.test(host)) return 'google';
+    if (/(^|\.)bing\.com$/.test(host)) return 'bing';
+    if (/(^|\.)weinvest\.fr$/.test(host)) return 'weinvest';
+    return host ? 'autre-site' : 'direct';
+  };
+  var visite = null;
+  try { visite = JSON.parse(sessionStorage.getItem('visite') || 'null'); } catch (e) { /* stockage indisponible */ }
   try {
     var params = new URLSearchParams(location.search);
-    provenance = (params.get('src') || params.get('utm_source') || (params.get('fbclid') ? 'facebook' : '') ||
-      (params.get('gclid') ? 'google-ads' : '')).replace(/[^\w-]/g, '').slice(0, 30);
-    if (provenance) sessionStorage.setItem('provenance', provenance);
-    else provenance = sessionStorage.getItem('provenance') || '';
-  } catch (e) { /* navigateur sans stockage : pas de provenance */ }
+    var host = '';
+    try { host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) { host = ''; }
+    if (host === location.hostname.replace(/^www\./, '')) host = '';   // navigation interne
+    var source = clean(params.get('src') || params.get('utm_source'), 30) ||
+      (params.get('fbclid') ? 'facebook' : '') || (params.get('gclid') ? 'google-ads' : '');
+    // Nouvelle visite, ou retour par un lien de campagne : on (re)note la provenance
+    if (!visite || source) {
+      visite = {
+        source: source || origineDuReferent(host),
+        support: clean(params.get('utm_medium')) || (params.get('fbclid') || params.get('gclid') ? 'lien-sponsorise-ou-partage' : (host ? 'lien' : '')),
+        campagne: clean(params.get('utm_campaign'), 60),
+        page_entree: location.pathname,
+        referent: host
+      };
+      sessionStorage.setItem('visite', JSON.stringify(visite));
+    }
+  } catch (e) { /* navigateur sans stockage : provenance limitée à cette page */ }
+  visite = visite || { source: '', support: '', campagne: '', page_entree: location.pathname, referent: '' };
 
   /* --- Envoi d'un lead (vers le script Google relié à la feuille de calcul) --- */
   window.sendLead = function (data) {
     data.date = new Date().toISOString();
-    data.page = location.pathname + (provenance ? ' (via ' + provenance + ')' : '');
+    data.page = location.pathname;                 // page où le formulaire a été envoyé
+    data.source = visite.source;                   // facebook, google, flyer, direct…
+    data.support = visite.support;                 // utm_medium (ex. paid, cpc, post)
+    data.campagne = visite.campagne;               // utm_campaign
+    data.page_entree = visite.page_entree;         // première page vue pendant la visite
+    data.referent = visite.referent;               // site d'où venait la personne (nom de domaine seul)
+    // Événement de conversion, uniquement dans la page : un futur outil de mesure (avec consentement) pourra l'écouter.
+    try { document.dispatchEvent(new CustomEvent('lead:envoye', { detail: { type: data.type, source: data.source, page: data.page } })); } catch (e) {}
     if (!SITE.leadEndpoint) {
       // Mode démonstration : aucun point de réception n'est encore configuré.
       console.info('[lead non envoyé : lead_endpoint vide dans config.json]', data);
