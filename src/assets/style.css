@@ -230,7 +230,7 @@ a.card:hover .card-media img { transform: scale(1.07); }
 .form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .field label { display: block; font-size: .86rem; font-weight: 650; margin-bottom: 6px; }
 .field input, .field select, .field textarea {
-  width: 100%; font: inherit; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink);
+  width: 100%; font: inherit; padding: 14px 16px; border: 1.5px solid var(--field-line, #7d8a99); border-radius: 12px; background: #fff; color: var(--ink);
   transition: border-color .2s ease, box-shadow .2s ease;
 }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(38, 224, 229, .3); }
@@ -316,7 +316,7 @@ a.card:hover .card-media img { transform: scale(1.07); }
 .choices.c4 { grid-template-columns: repeat(4, 1fr); }
 .choice { position: relative; }
 .choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-.choice span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 92px; padding: 16px 12px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; font-weight: 650; transition: all .2s ease; }
+.choice span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 92px; padding: 16px 12px; border: 1.5px solid var(--field-line, #7d8a99); border-radius: 16px; background: #fff; font-weight: 650; transition: all .2s ease; }
 .choice span svg { width: 34px; height: 34px; color: var(--ink); }
 .choice span small { font-weight: 500; color: var(--muted); font-size: .82rem; }
 .choice:hover span { border-color: var(--ink); transform: translateY(-2px); }
