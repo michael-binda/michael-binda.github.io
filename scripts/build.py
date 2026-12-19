@@ -444,7 +444,11 @@ def biens_list():
     page("/biens/", f"Maisons et appartements à vendre à {VILLE} | {NOM}",
          short(f"{len(EN_VENTE)} maisons, appartements et terrains à vendre à {VILLE}, Gorcy, Réhon, Mexy et alentours. Annonces à jour, visites sur rendez-vous."),
          body, active="/biens/", priority="0.9", lastmod=DATA["mis_a_jour"],
-         jsonld=[breadcrumb(("Accueil", "/"), ("Biens à vendre", "/biens/"))])
+         jsonld=[breadcrumb(("Accueil", "/"), ("Biens à vendre", "/biens/")), {
+             "@context": "https://schema.org", "@type": "ItemList", "name": f"Biens à vendre à {VILLE} et environs",
+             "numberOfItems": len(ordered),
+             "itemListElement": [{"@type": "ListItem", "position": i, "url": SITE + B + "/biens/" + b["slug"] + "/", "name": b["titre"]}
+                                 for i, b in enumerate(ordered, 1)]}])
 
 
 def bien_detail(b):
@@ -529,6 +533,8 @@ def bien_detail(b):
     desc = short(f"{b['titre']} — {prix_txt}. " + (f"{nb(b['surface'])} m²" + (f", {b['chambres']} ch." if b.get("chambres") else "") + ", " if b.get("surface") else "")
                  + (f"DPE {b['dpe']}. " if b.get("dpe") else "") + f"Visite sur rendez-vous avec {NOM}, {TEL}.")
     title = f"{b['titre']} – {euro(b['prix'])}" if b.get("prix") else b["titre"]
+    if b.get("reference") and sum(x["titre"] == b["titre"] and x.get("prix") == b.get("prix") for x in EN_VENTE) > 1:
+        title += f" (réf. {b['reference']})"  # deux annonces identiques : titres distincts pour Google
     if len(title) + len(NOM) + 3 <= 65:
         title += f" | {NOM}"
     page("/biens/" + b["slug"] + "/", title, desc, body,
@@ -550,7 +556,8 @@ def vendus():
 {cta_band()}"""
     page("/vendus/", f"Biens vendus à {VILLE} et environs | {NOM}",
          short(f"{len(VENDUS)} maisons et appartements vendus par {NOM} à {', '.join(t for t, _ in top[:5])}. Confiez-moi la vente de votre bien."),
-         body, active="/vendus/", priority="0.7", lastmod=DATA["mis_a_jour"])
+         body, active="/vendus/", priority="0.7", lastmod=DATA["mis_a_jour"],
+         jsonld=[breadcrumb(("Accueil", "/"), ("Biens vendus", "/vendus/"))])
 
 
 def estimation():
@@ -634,7 +641,7 @@ def estimation():
     scripts = f'<script>window.PRIX={json.dumps(prix_js, ensure_ascii=False)};</script><script src="{u("/assets/estimation.js")}?v={VERSION}" defer></script>'
     page("/estimation/", f"Estimation immobilière gratuite à {VILLE} | {NOM}",
          short(f"Estimez gratuitement votre maison ou appartement à {VILLE} et environs : une fourchette fondée sur les ventes réelles de votre commune, en 2 minutes."),
-         body, scripts=scripts, priority="0.95")
+         body, scripts=scripts, priority="0.95", jsonld=[breadcrumb(("Accueil", "/"), ("Estimer mon bien", "/estimation/"))])
 
 
 def vendre():
@@ -661,7 +668,7 @@ def vendre():
 {cta_band()}"""
     page("/vendre/", f"Vendre sa maison ou son appartement à {VILLE} | {NOM}",
          f"Estimation, mise en valeur, diffusion, visites qualifiées et accompagnement jusqu’au notaire : la méthode de {NOM} pour vendre à {VILLE} au bon prix.",
-         body, active="/vendre/", priority="0.8")
+         body, active="/vendre/", priority="0.8", jsonld=[breadcrumb(("Accueil", "/"), ("Vendre avec moi", "/vendre/"))])
 
 
 def a_propos():
@@ -684,7 +691,7 @@ def a_propos():
 {cta_band()}"""
     page("/a-propos/", f"{NOM}, conseiller immobilier We Invest à {VILLE}",
          f"Qui est {NOM} ? Agent mandataire immobilier We Invest à {VILLE} : son secteur, sa façon de travailler, ses résultats.",
-         body, active="/a-propos/", jsonld=[AGENT_LD], priority="0.6", og_type="profile")
+         body, active="/a-propos/", jsonld=[AGENT_LD, breadcrumb(("Accueil", "/"), ("À propos", "/a-propos/"))], priority="0.6", og_type="profile")
 
 
 def contact():
@@ -699,7 +706,7 @@ def contact():
 </div></section>"""
     page("/contact/", f"Contact – {NOM}, agent immobilier à {VILLE}",
          f"Contactez {NOM}, conseiller immobilier We Invest à {VILLE} : {TEL}. Réponse sous 24 h ouvrées.",
-         body, active="/contact/", jsonld=[AGENT_LD], priority="0.7")
+         body, active="/contact/", jsonld=[AGENT_LD, breadcrumb(("Accueil", "/"), ("Contact", "/contact/"))], priority="0.7")
 
 
 def commune_pages():
