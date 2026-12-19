@@ -280,8 +280,9 @@ function dansLaPlage(date) {
   return jour >= 1 && jour <= 5 && heure === HEURE_RELANCE && !estFerie(jourParis(date));
 }
 
-/* Jours fériés français (AAAA-MM-JJ), plus le Vendredi saint et le 26 décembre, fériés en Moselle (secteur couvert). */
-var FERIES_MOSELLE = true;
+/* Jours fériés français (AAAA-MM-JJ). Le secteur (Longwy) est en Meurthe-et-Moselle : le Vendredi saint et le 26 décembre,
+ * fériés seulement en Moselle et en Alsace, y sont travaillés. Passer à true pour les ajouter. */
+var FERIES_MOSELLE = false;
 function estFerie(jour) { return joursFeries(Number(jour.slice(0, 4))).indexOf(jour) >= 0; }
 function joursFeries(annee) {
   // Dimanche de Pâques (algorithme de Meeus / Jones / Butcher).
