@@ -8,7 +8,7 @@
 | `scripts/sync.py` | Lit votre page WeInvest et met à jour `data/biens.json` |
 | `scripts/dvf.py` | Calcule les prix réels au m² par commune (données publiques DVF) |
 | `scripts/build.py` | Fabrique le site dans `dist/` |
-| `src/assets/` | Apparence (`style.css`), animations et estimation (`.js`), votre photo (`michael.jpg`), logos et police We Invest |
+| `src/assets/` | Apparence (`style.css`), animations et estimation (`.js`), votre photo (`michael.jpg` en haute définition pour les visuels, `michael-web.jpg` allégée pour le site), logos et police We Invest (`.woff2` pour le site, `.ttf` pour les visuels) |
 | `google/Code.gs` | Reçoit les leads : Google Sheet + e-mails |
 | `.github/workflows/site.yml` | Relance tout, toutes les heures, automatiquement |
 
