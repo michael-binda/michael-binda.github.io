@@ -173,9 +173,13 @@ function demandesRecentes(feuille, email) {
  * Déclencheur quotidien (9 h) sur la fonction relances.
  * Relance 1 : 3 jours après la demande. Relance 2 : 10 jours après.
  * Seulement si le statut est vide, « Nouveau » ou « Injoignable », et jamais le week-end.
+ * Si la personne a répondu par e-mail depuis sa demande, plus aucune relance : son statut passe
+ * à « A répondu » sur toutes ses lignes et vous êtes prévenu dans le récapitulatif du jour.
+ * (Cette vérification lit votre boîte Gmail : Apps Script demandera une autorisation de plus, une fois.)
  */
 var RELANCE_TYPES = ['estimation', 'estimation-commune', 'vente', 'rendez-vous'];
 var STATUTS_A_RELANCER = ['', 'Nouveau', 'Injoignable'];
+var STATUT_REPONDU = 'A répondu';
 
 function relances() { return lancerRelances(false); }
 
@@ -187,7 +191,7 @@ function lancerRelances(simulation) {
   var vals = feuille.getRange(1, 1, feuille.getLastRow(), feuille.getLastColumn()).getValues();
   var col = {}; vals[0].forEach(function (t, i) { col[t] = i; });
   var maintenant = Date.now(), JOUR = 24 * 3600 * 1000;
-  var faits = {}, envoyes = [];
+  var faits = {}, envoyes = [], repondus = [];
   for (var i = 1; i < vals.length; i++) {
     var r = vals[i], email = String(r[col.email] || '').trim().toLowerCase();
     var date = new Date(r[col.date]).getTime();
@@ -198,6 +202,12 @@ function lancerRelances(simulation) {
     if (!r[col.relance_1] && age >= 3 && age < 9) n = 1;
     else if (!r[col.relance_2] && age >= 10 && age < 20) n = 2;
     if (!n) continue;
+    if (aRepondu(email, vals, col)) {
+      faits[email] = true;
+      repondus.push(r[col.prenom] + ' ' + r[col.nom] + ' (' + email + ')');
+      if (!simulation) marquerRepondu(feuille, vals, col, email);
+      continue;
+    }
     var plusieurs = vals.filter(function (x, k) { return k > 0 && String(x[col.email] || '').trim().toLowerCase() === email; }).length > 1;
     var mail = texteRelance(n, r, col, plusieurs);
     faits[email] = true;
@@ -212,10 +222,33 @@ function lancerRelances(simulation) {
       }
     }
   }
-  if (envoyes.length && !simulation) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(),
+  if ((envoyes.length || repondus.length) && !simulation) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(),
     subject: '📨 Relances envoyées aujourd’hui (' + envoyes.length + ')',
-    body: envoyes.join('\n') + '\n\nPensez à mettre à jour le statut dans « Leads site » après vos appels.' });
-  return envoyes;
+    body: (envoyes.length ? envoyes.join('\n') : 'Aucune relance envoyée.') +
+      (repondus.length ? '\n\nPas de relance, la personne vous a répondu par e-mail (statut passé à « ' + STATUT_REPONDU + ' ») :\n' +
+        repondus.join('\n') : '') +
+      '\n\nPensez à mettre à jour le statut dans « Leads site » après vos appels.' });
+  return envoyes.concat(repondus.map(function (x) { return x + ' : a répondu, pas de relance'; }));
+}
+
+/* Un e-mail reçu de cette adresse depuis sa première demande = la personne a répondu. */
+function aRepondu(email, vals, col) {
+  var debut = Infinity;
+  for (var k = 1; k < vals.length; k++) {
+    if (String(vals[k][col.email] || '').trim().toLowerCase() !== email) continue;
+    var t = new Date(vals[k][col.date]).getTime();
+    if (!isNaN(t) && t < debut) debut = t;
+  }
+  if (debut === Infinity) return false;
+  return GmailApp.search('from:' + email + ' after:' + Math.floor(debut / 1000), 0, 1).length > 0;
+}
+
+function marquerRepondu(feuille, vals, col, email) {
+  for (var j = 1; j < vals.length; j++) {
+    if (String(vals[j][col.email] || '').trim().toLowerCase() === email) {
+      feuille.getRange(j + 1, col.statut + 1).setValue(STATUT_REPONDU);
+    }
+  }
 }
 
 function texteRelance(n, r, col, plusieurs) {
