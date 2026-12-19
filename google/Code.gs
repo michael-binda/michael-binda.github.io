@@ -139,12 +139,16 @@ var SIGNATURE_HTML =
 
 /* Version mise en page du mail : même texte, avec la signature habituelle à la place de la signature texte. */
 function enHtml(corps) {
-  var texte = corps.split('\n\nCordialement,')[0];
+  var morceaux = corps.split('\n\n—\nPour ne plus recevoir de relance : ');   // lien de désinscription éventuel
+  var lien = morceaux[1] ? morceaux[1].trim() : '';
+  var texte = morceaux[0].split('\n\nCordialement,')[0];
   var echappe = texte.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1">$1</a>');
   return '<div style="font-family:sans-serif;font-size:14px;line-height:1.6;color:#000">' +
     echappe.split('\n\n').map(function (b) { return '<p style="margin:0 0 14px">' + b.replace(/\n/g, '<br>') + '</p>'; }).join('') +
-    '</div>' + SIGNATURE_HTML;
+    '</div>' + SIGNATURE_HTML +
+    (lien ? '<p style="margin:0;font-family:sans-serif;font-size:12px;color:#666">Pour ne plus recevoir de relance : ' +
+      '<a href="' + lien.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" style="color:#666">cliquez ici</a>.</p>' : '');
 }
 
 /* ---------- Note pour vous en tête du mail ---------- */
@@ -170,58 +174,163 @@ function demandesRecentes(feuille, email) {
 }
 
 /* ---------- Relances automatiques ----------
- * Déclencheur quotidien (9 h) sur la fonction relances.
- * Relance 1 : 3 jours après la demande. Relance 2 : 10 jours après.
- * Seulement si le statut est vide, « Nouveau » ou « Injoignable », et jamais le week-end.
+ * Relance 1 : 3 jours (calendaires) après la demande. Relance 2 : 10 jours après.
+ * Envoi seulement du lundi au vendredi, entre 9 h et 10 h (heure de Paris).
+ * Une personne n'est jamais relancée si :
+ *   - une de ses lignes (quel que soit le type) a un statut autre que vide, « Nouveau » ou « Injoignable »
+ *     (« RDV fixé », « Mandat », « Perdu », « Désinscrit »…) : le lead est déjà avancé ou clos ;
+ *   - elle vous a écrit par e-mail depuis sa demande (réponse à un mail, par exemple) ;
+ *   - elle a cliqué sur le lien « ne plus recevoir de relance » (statut mis à « Désinscrit »).
+ *
+ * Installation (une seule fois) : exécutez installerRelances depuis l'éditeur.
+ * Aperçu sans aucun envoi : exécutez apercuRelances, puis Affichage > Journaux.
+ * Essai réel mais envoyé à vous-même : essaiRelances.
  */
 var RELANCE_TYPES = ['estimation', 'estimation-commune', 'vente', 'rendez-vous'];
-var STATUTS_A_RELANCER = ['', 'Nouveau', 'Injoignable'];
+var STATUTS_A_RELANCER = ['', 'nouveau', 'injoignable'];
+var STATUT_DESINSCRIT = 'Désinscrit';
+var FUSEAU = 'Europe/Paris';
+var HEURE_RELANCE = 9;                           // fenêtre d'envoi : 9 h à 10 h
+var RELANCE_1 = { min: 3, max: 7 };              // jours après la demande (bornes incluses)
+var RELANCE_2 = { min: 10, max: 19 };
+var COLONNES_RELANCE = ['date', 'type', 'prenom', 'nom', 'email', 'statut', 'relance_1', 'relance_2'];
+/* Adresse de l'application Web (la même que lead_endpoint dans config.json). */
+var URL_APPLI = 'https://script.google.com/macros/s/AKfycbwJEr6x2mwWWAxPp9ahWD8MlBk2xOAHBitjRzgIyrNttZQLdODwthkvD89XcwbBrGOm5A/exec';
 
-function relances() { return lancerRelances(false); }
+/* Fonction appelée par le déclencheur quotidien. */
+function relances() { return lancerRelances('envoi'); }
+/* Aperçu : rien n'est envoyé ni écrit dans la feuille, la liste s'affiche dans les journaux. */
+function apercuRelances() { var l = lancerRelances('apercu'); Logger.log(l.length ? l.join('\n') : 'Aucune relance ne partirait.'); return l; }
+/* Essai : les relances qui partiraient sont envoyées à vous-même, rien n'est écrit dans la feuille. */
+function essaiRelances() { var l = lancerRelances('essai'); Logger.log(l.length ? l.join('\n') : 'Aucune relance ne partirait.'); return l; }
 
-function lancerRelances(simulation) {
-  var jour = Number(Utilities.formatDate(new Date(), 'Europe/Paris', 'u'));
-  if (!simulation && jour >= 6) return [];
-  var feuille = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Leads');
-  if (!feuille || feuille.getLastRow() < 2) return [];
-  var vals = feuille.getRange(1, 1, feuille.getLastRow(), feuille.getLastColumn()).getValues();
-  var col = {}; vals[0].forEach(function (t, i) { col[t] = i; });
-  var maintenant = Date.now(), JOUR = 24 * 3600 * 1000;
-  var faits = {}, envoyes = [];
-  for (var i = 1; i < vals.length; i++) {
-    var r = vals[i], email = String(r[col.email] || '').trim().toLowerCase();
-    var date = new Date(r[col.date]).getTime();
-    if (!email || isNaN(date) || faits[email]) continue;
-    if (RELANCE_TYPES.indexOf(String(r[col.type])) < 0) continue;
-    if (STATUTS_A_RELANCER.indexOf(String(r[col.statut] || '').trim()) < 0) continue;
-    var age = (maintenant - date) / JOUR, n = 0;
-    if (!r[col.relance_1] && age >= 3 && age < 9) n = 1;
-    else if (!r[col.relance_2] && age >= 10 && age < 20) n = 2;
-    if (!n) continue;
-    var plusieurs = vals.filter(function (x, k) { return k > 0 && String(x[col.email] || '').trim().toLowerCase() === email; }).length > 1;
-    var mail = texteRelance(n, r, col, plusieurs);
-    faits[email] = true;
-    envoyes.push(r[col.prenom] + ' ' + r[col.nom] + ' (' + email + ') : relance ' + n);
-    if (simulation) { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[ESSAI relance ' + n + '] ' + mail.sujet,
-      body: mail.corps, htmlBody: enHtml(mail.corps), name: NOM }); continue; }
-    MailApp.sendEmail({ to: email, subject: mail.sujet, body: mail.corps, htmlBody: enHtml(mail.corps), name: NOM });
-    var cle = n === 1 ? 'relance_1' : 'relance_2';
-    for (var j = 1; j < vals.length; j++) {
-      if (String(vals[j][col.email] || '').trim().toLowerCase() === email) {
-        feuille.getRange(j + 1, col[cle] + 1).setValue(Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy'));
-      }
+/* Crée (ou recrée) le déclencheur quotidien à 9 h, heure de Paris, quel que soit le fuseau du projet. */
+function installerRelances() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'relances') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('relances').timeBased().everyDays(1).atHour(HEURE_RELANCE).inTimezone(FUSEAU).create();
+  Logger.log('Déclencheur installé : relances, tous les jours entre 9 h et 10 h (Paris). Le week-end, rien ne part.');
+}
+
+function lancerRelances(mode) {
+  var maintenant = new Date();
+  if (mode === 'envoi' && !dansLaPlage(maintenant)) return [];
+  var verrou = LockService.getScriptLock();
+  if (!verrou.tryLock(1000)) return [];           // une autre exécution est en cours
+  try {
+    var feuille = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Leads');
+    if (!feuille || feuille.getLastRow() < 2) return [];
+    var vals = feuille.getRange(1, 1, feuille.getLastRow(), feuille.getLastColumn()).getValues();
+    var col = colonnes(vals[0]);
+    var manque = COLONNES_RELANCE.filter(function (c) { return col[c] === undefined; });
+    if (manque.length) {
+      var alerte = 'Relances suspendues : colonne(s) introuvable(s) dans l’onglet Leads : ' + manque.join(', ') + '.';
+      if (mode === 'envoi') MailApp.sendEmail({ to: moi(), subject: '⚠️ Relances automatiques suspendues', body: alerte });
+      throw new Error(alerte);
     }
+    var plan = planifierRelances(vals, maintenant, function (email, depuis) { return aEcrit(email, depuis); });
+    var lignes = [], echecs = [];
+    plan.forEach(function (p) {
+      var ligne = p.prenom + ' ' + p.nom + ' (' + p.email + ') : relance ' + p.n;
+      if (mode === 'apercu') { lignes.push(ligne + ' — ' + p.mail.sujet); return; }
+      try {
+        var corps = p.mail.corps + piedDesinscription(p.email);
+        MailApp.sendEmail({
+          to: mode === 'essai' ? moi() : p.email,
+          subject: (mode === 'essai' ? '[ESSAI relance ' + p.n + '] ' : '') + p.mail.sujet,
+          body: corps, htmlBody: enHtml(corps), name: NOM
+        });
+      } catch (err) {
+        echecs.push(ligne + ' — échec : ' + err.message);
+        return;
+      }
+      lignes.push(ligne);
+      if (mode === 'envoi') {
+        var cle = p.n === 1 ? 'relance_1' : 'relance_2';
+        var jour = Utilities.formatDate(maintenant, FUSEAU, 'dd/MM/yyyy');
+        p.lignes.forEach(function (k) { feuille.getRange(k + 1, col[cle] + 1).setNumberFormat('@').setValue(jour); });
+      }
+    });
+    if (mode === 'envoi' && (lignes.length || echecs.length)) MailApp.sendEmail({ to: moi(),
+      subject: '📨 Relances envoyées aujourd’hui (' + lignes.length + ')' + (echecs.length ? ' — ' + echecs.length + ' échec(s)' : ''),
+      body: lignes.join('\n') + (echecs.length ? '\n\nNon envoyées :\n' + echecs.join('\n') : '') +
+        '\n\nPensez à mettre à jour le statut dans « Leads site » après vos appels.' });
+    return lignes.concat(echecs);
+  } finally {
+    verrou.releaseLock();
   }
-  if (envoyes.length && !simulation) MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(),
-    subject: '📨 Relances envoyées aujourd’hui (' + envoyes.length + ')',
-    body: envoyes.join('\n') + '\n\nPensez à mettre à jour le statut dans « Leads site » après vos appels.' });
-  return envoyes;
+}
+
+/* Du lundi au vendredi, entre 9 h et 10 h à Paris. */
+function dansLaPlage(date) {
+  var jour = Number(Utilities.formatDate(date, FUSEAU, 'u'));   // 1 = lundi … 7 = dimanche
+  var heure = Number(Utilities.formatDate(date, FUSEAU, 'H'));
+  return jour >= 1 && jour <= 5 && heure === HEURE_RELANCE;
+}
+
+/*
+ * Cœur de la logique, sans aucun envoi ni écriture : renvoie la liste des relances à faire.
+ * vals : contenu de l'onglet Leads (ligne d'en-tête comprise). aEcritFn(email, depuis) : la personne a-t-elle écrit depuis ?
+ */
+function planifierRelances(vals, maintenant, aEcritFn) {
+  var col = colonnes(vals[0]);
+  var parEmail = {}, ordre = [];
+  for (var i = 1; i < vals.length; i++) {
+    var email = normEmail(vals[i][col.email]);
+    if (!email) continue;
+    if (!parEmail[email]) { parEmail[email] = []; ordre.push(email); }
+    parEmail[email].push(i);
+  }
+  var aujourdhui = jourParis(maintenant), plan = [];
+  ordre.forEach(function (email) {
+    var idx = parEmail[email];
+    // Lead déjà avancé, clos ou désinscrit : une seule ligne suffit à tout arrêter.
+    var bloque = idx.some(function (k) { return STATUTS_A_RELANCER.indexOf(normStatut(vals[k][col.statut])) < 0; });
+    if (bloque) return;
+    var demandes = idx.filter(function (k) {
+      return RELANCE_TYPES.indexOf(String(vals[k][col.type]).trim()) >= 0 && !isNaN(dateDe(vals[k][col.date]));
+    });
+    if (!demandes.length) return;
+    // On part de la demande la plus récente : une nouvelle demande relance un nouveau cycle.
+    var ref = demandes.reduce(function (a, b) { return dateDe(vals[b][col.date]) >= dateDe(vals[a][col.date]) ? b : a; });
+    var r = vals[ref], depuis = new Date(dateDe(r[col.date]));
+    var age = ecartJours(jourParis(depuis), aujourdhui), n = 0;
+    if (!rempli(r[col.relance_1]) && age >= RELANCE_1.min && age <= RELANCE_1.max) n = 1;
+    else if (!rempli(r[col.relance_2]) && age >= RELANCE_2.min && age <= RELANCE_2.max) n = 2;
+    if (!n) return;
+    if (aEcritFn && aEcritFn(email, depuis)) return;   // elle a répondu : c'est à vous de jouer
+    var plusieurs = demandes.length > 1;
+    plan.push({
+      email: email, n: n, ligne: ref, prenom: String(r[col.prenom] || '').trim(), nom: String(r[col.nom] || '').trim(),
+      lignes: demandes,
+      mail: texteRelance(n, r, col, plusieurs)
+    });
+  });
+  return plan;
+}
+
+function colonnes(entete) { var c = {}; entete.forEach(function (t, i) { t = String(t).trim(); if (t && c[t] === undefined) c[t] = i; }); return c; }
+function normEmail(v) { return String(v || '').trim().toLowerCase(); }
+function normStatut(v) { return String(v || '').trim().toLowerCase(); }
+function rempli(v) { return v !== '' && v !== null && v !== undefined && String(v).trim() !== ''; }
+function dateDe(v) { return v instanceof Date ? v.getTime() : new Date(String(v)).getTime(); }
+/* Date du jour à Paris, sous la forme AAAA-MM-JJ. */
+function jourParis(date) { return Utilities.formatDate(date, FUSEAU, 'yyyy-MM-dd'); }
+function ecartJours(de, a) { return Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(de + 'T00:00:00Z')) / 86400000); }
+function moi() { return Session.getEffectiveUser().getEmail(); }
+
+/* La personne vous a-t-elle écrit depuis sa demande ? (recherche dans votre boîte Gmail) */
+function aEcrit(email, depuis) {
+  if (!/^[^\s"'()<>]+@[^\s"'()<>]+$/.test(email)) return false;
+  return GmailApp.search('from:' + email + ' after:' + Math.floor(depuis.getTime() / 1000), 0, 1).length > 0;
 }
 
 function texteRelance(n, r, col, plusieurs) {
   var prenom = String(r[col.prenom] || '').trim();
+  var bonjour = prenom ? 'Bonjour ' + prenom + ',' : 'Bonjour,';
   var bien = { maison: 'votre maison', appartement: 'votre appartement', terrain: 'votre terrain' }[r[col.bien]] || 'votre bien';
-  var ville = r[col.ville] || r[col.commune] || '';
+  var ville = String((col.ville !== undefined && r[col.ville]) || (col.commune !== undefined && r[col.commune]) || '').trim();
   var objet = plusieurs ? 'vos biens' : bien + (ville ? ' à ' + ville : '');
   var p = [];
   if (n === 1) {
@@ -229,17 +338,62 @@ function texteRelance(n, r, col, plusieurs) {
     p.push('Avez-vous eu le temps de regarder la première fourchette ? Je serais ravi d’en parler avec vous et de répondre à vos questions : ' +
       'prix du marché dans votre secteur, délais de vente, démarches.');
     p.push('Le plus simple est de me dire quand vous êtes disponible, en répondant simplement à ce mail.');
-    return { sujet: (plusieurs ? 'Vos estimations' : 'Votre estimation' + (ville ? ' à ' + ville : '')) + ' — ' + NOM, corps: mettreEnForme('Bonjour ' + prenom + ',', p) };
+    return { sujet: (plusieurs ? 'Vos estimations' : 'Votre estimation' + (ville ? ' à ' + ville : '')) + ' — ' + NOM, corps: mettreEnForme(bonjour, p) };
   }
   p.push('Je me permets une dernière relance concernant ' + objet + '.');
   p.push('Si vous le souhaitez, je peux passer voir le bien pour affiner l’estimation : c’est gratuit, sans engagement, ' +
     'et cela dure en général une petite heure. Vous repartez avec un prix argumenté, basé sur les ventes récentes autour de chez vous.');
   p.push('Si votre projet a changé ou n’est plus d’actualité, dites-le-moi simplement : je ne vous relancerai plus.');
-  return { sujet: 'Une visite gratuite pour affiner votre estimation ? — ' + NOM, corps: mettreEnForme('Bonjour ' + prenom + ',', p) };
+  return { sujet: 'Une visite gratuite pour affiner votre estimation ? — ' + NOM, corps: mettreEnForme(bonjour, p) };
 }
 
-/* Essai depuis l'éditeur : montre les relances qui partiraient aujourd'hui, envoyées à vous-même uniquement. */
-function essaiRelances() { Logger.log(lancerRelances(true)); }
+/* ---------- Désinscription des relances ---------- */
+function cleDesinscription(email) {
+  var props = PropertiesService.getScriptProperties();
+  var secret = props.getProperty('SECRET_DESINSCRIPTION');
+  if (!secret) { secret = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('SECRET_DESINSCRIPTION', secret); }
+  return Utilities.computeHmacSha256Signature(normEmail(email), secret)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('').slice(0, 32);
+}
+
+function lienDesinscription(email) {
+  return URL_APPLI + '?stop=' + encodeURIComponent(normEmail(email)) + '&k=' + cleDesinscription(email);
+}
+
+function piedDesinscription(email) {
+  return '\n\n—\nPour ne plus recevoir de relance : ' + lienDesinscription(email);
+}
+
+/* Page ouverte par le lien. Elle demande une confirmation par bouton : les antivirus de messagerie
+ * qui « visitent » les liens ne désinscrivent donc personne par erreur. */
+function doGet(e) {
+  var email = normEmail(e && e.parameter && e.parameter.stop), k = String((e && e.parameter && e.parameter.k) || '');
+  var valide = email && k === cleDesinscription(email);
+  var html = valide
+    ? '<p>Vous ne souhaitez plus recevoir de relance de ma part concernant votre demande ?</p>' +
+      '<button id="b">Confirmer</button><p id="r"></p><script>document.getElementById("b").addEventListener("click", function () {' +
+      'this.disabled = true; google.script.run.withSuccessHandler(function (t) { document.getElementById("r").textContent = t; })' +
+      '.desinscrire(' + jsSur(email) + ', ' + jsSur(k) + '); });</script>'
+    : '<p>Ce lien n’est pas valide. Vous pouvez simplement répondre au mail reçu.</p>';
+  return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;max-width:520px;margin:40px auto;font-size:16px">' +
+    html + '<p>' + NOM + ' — ' + TELEPHONE + '</p></div>').setTitle('Relances — ' + NOM);
+}
+
+function jsSur(v) { return JSON.stringify(String(v)).replace(/</g, '\\u003c').replace(/>/g, '\\u003e'); }
+
+function desinscrire(email, k) {
+  email = normEmail(email);
+  if (!email || String(k) !== cleDesinscription(email)) return 'Lien non valide.';
+  var feuille = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Leads');
+  var vals = feuille.getRange(1, 1, feuille.getLastRow(), feuille.getLastColumn()).getValues();
+  var col = colonnes(vals[0]);
+  for (var i = 1; i < vals.length; i++) {
+    if (normEmail(vals[i][col.email]) === email) feuille.getRange(i + 1, col.statut + 1).setValue(STATUT_DESINSCRIT);
+  }
+  MailApp.sendEmail({ to: moi(), subject: '🚫 Désinscription des relances : ' + email,
+    body: email + ' ne souhaite plus recevoir de relance automatique. Son statut est passé à « ' + STATUT_DESINSCRIT + ' » dans « Leads site ».' });
+  return 'C’est noté : vous ne recevrez plus de relance. Merci et bonne journée.';
+}
 
 function euros(n) { return Number(n).toLocaleString('fr-FR') + ' €'; }
 function reponse(t) { return ContentService.createTextOutput(t); }
