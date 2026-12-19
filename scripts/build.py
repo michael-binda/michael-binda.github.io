@@ -178,8 +178,26 @@ NAV = [("/biens/", "Biens à vendre"), ("/vendus/", "Biens vendus"), ("/vendre/"
        ("/a-propos/", "À propos"), ("/contact/", "Contact")]
 
 
-def page(path, title, description, body, active="", jsonld=None, scripts="", priority="0.6", noindex=False, og_image=None):
+CRUMBS = dict(NAV) | {"/estimation/": "Estimer mon bien", "/mentions-legales/": "Mentions légales",
+                      "/confidentialite/": "Confidentialité"}
+
+
+def breadcrumb_ld(path, label):
+    """Fil d'Ariane schema.org (invisible) : Accueil > [Biens à vendre] > page."""
+    items = [("/", "Accueil")]
+    if path.startswith("/biens/") and path != "/biens/":
+        items.append(("/biens/", CRUMBS["/biens/"]))
+    items.append((path, label))
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList",
+            "itemListElement": [{"@type": "ListItem", "position": i, "name": n, "item": SITE + B + h}
+                                for i, (h, n) in enumerate(items, 1)]}
+
+
+def page(path, title, description, body, active="", jsonld=None, scripts="", priority="0.6", noindex=False, og_image=None, crumb=None):
     canonical = SITE + B + path
+    jsonld = list(jsonld or [])
+    if path != "/" and not noindex:
+        jsonld.append(breadcrumb_ld(path, crumb or CRUMBS.get(path) or title.split(" — ")[0]))
     act = ' class="active"'
     nav = "".join(f'<a href="{u(h)}"{act if h == active else ""}>{t}</a>' for h, t in NAV)
     ld = "".join(f'<script type="application/ld+json">{json.dumps(j, ensure_ascii=False)}</script>' for j in (jsonld or []))
@@ -194,9 +212,10 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
 <meta name="description" content="{e(description)}">
 <link rel="canonical" href="{e(canonical)}">
 {'<meta name="robots" content="noindex">' if noindex else ''}
-<meta property="og:type" content="website"><meta property="og:locale" content="fr_FR">
+<meta property="og:type" content="website"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="{e(NOM)} — Immobilier {e(VILLE)}">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">
-<meta property="og:url" content="{e(canonical)}"><meta property="og:image" content="{e(og_image or PHOTO_ABS)}">
+<meta property="og:url" content="{e(canonical)}"><meta property="og:image" content="{e(og_image or PHOTO_ABS)}"><meta property="og:image:alt" content="{e(title)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(description)}"><meta name="twitter:image" content="{e(og_image or PHOTO_ABS)}">
 <meta name="theme-color" content="#172C40">
 <link rel="icon" href="{u('/assets/favicon.svg')}" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.weinvest.fr">
@@ -253,11 +272,18 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
 AGENT_LD = {
     "@context": "https://schema.org", "@type": "RealEstateAgent", "@id": SITE + B + "/#agent",
     "name": f"{NOM} — Conseiller immobilier We Invest à {VILLE}", "url": SITE + B + "/", "image": PHOTO_ABS,
-    "telephone": C["telephone_e164"], "priceRange": "€€",
-    "address": {"@type": "PostalAddress", "postalCode": C["code_postal"], "addressLocality": VILLE, "addressCountry": "FR"},
+    "telephone": C["telephone_e164"], "email": C["email"], "priceRange": "€€", "knowsLanguage": "fr",
+    "description": f"Conseiller en immobilier We Invest à {VILLE} : estimation gratuite, vente de maisons, appartements et terrains dans le bassin de {VILLE}.",
+    "address": {"@type": "PostalAddress", "postalCode": C["code_postal"], "addressLocality": VILLE,
+                "addressRegion": "Grand Est", "addressCountry": "FR"},
     "areaServed": [{"@type": "City", "name": n} for n, _, _ in COMMUNES],
     "parentOrganization": {"@type": "Organization", "name": "We Invest France", "url": "https://weinvest.fr"},
     "sameAs": [C["weinvest_url"]],
+}
+
+WEBSITE_LD = {
+    "@context": "https://schema.org", "@type": "WebSite", "@id": SITE + B + "/#site", "url": SITE + B + "/",
+    "name": f"{NOM} — Immobilier {VILLE}", "inLanguage": "fr-FR", "publisher": {"@id": SITE + B + "/#agent"},
 }
 
 FAQ = [
@@ -389,7 +415,7 @@ def home():
               "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
     page("/", f"{NOM} — Agent immobilier à {VILLE} | Estimation gratuite et vente",
          f"Vendez votre maison ou appartement à {VILLE} et environs avec {NOM}, conseiller We Invest. Estimation gratuite en ligne en 2 minutes, {len(VENDUS)} biens vendus.",
-         body, jsonld=[AGENT_LD, faq_ld], priority="1.0")
+         body, jsonld=[AGENT_LD, WEBSITE_LD, faq_ld], priority="1.0")
 
 
 def biens_list():
@@ -412,7 +438,11 @@ def biens_list():
 {cta_band("Vous vendez pour acheter ?", "Commencez par connaître la valeur de votre bien actuel : c’est la base de tout projet d’achat serein.")}"""
     page("/biens/", f"Biens à vendre à {VILLE} et environs — {NOM}",
          f"{len(EN_VENTE)} maisons, appartements et terrains à vendre à {VILLE}, Gorcy, Réhon, Mexy et alentours. Annonces à jour, visites sur rendez-vous.",
-         body, active="/biens/", priority="0.9")
+         body, active="/biens/", priority="0.9", jsonld=[{
+             "@context": "https://schema.org", "@type": "ItemList", "name": f"Biens à vendre à {VILLE} et environs",
+             "numberOfItems": len(ordered),
+             "itemListElement": [{"@type": "ListItem", "position": i, "url": SITE + B + "/biens/" + b["slug"] + "/", "name": b["titre"]}
+                                 for i, b in enumerate(ordered, 1)]}])
 
 
 def bien_detail(b):
@@ -483,8 +513,10 @@ def bien_detail(b):
     if b.get("pieces"):
         ld["about"]["numberOfRooms"] = b["pieces"]
     desc = f"{b['titre']} — {euro(b['prix']) if b.get('prix') else ''} {mention}. " + (f"{nb(b['surface'])} m². " if b.get("surface") else "") + f"Visite sur rendez-vous avec {NOM}, {TEL}."
-    page("/biens/" + b["slug"] + "/", f"{b['titre']} — {euro(b['prix']) if b.get('prix') else ''} | {NOM}", desc, body,
-         active="/biens/", jsonld=[ld], priority="0.8", og_image=img(photos[0], 1200) if photos else None)
+    homonymes = [x for x in EN_VENTE if x["titre"] == b["titre"] and x.get("prix") == b.get("prix")]
+    ref = f" (réf. {b['reference']})" if len(homonymes) > 1 and b.get("reference") else ""
+    page("/biens/" + b["slug"] + "/", f"{b['titre']} — {euro(b['prix']) if b.get('prix') else ''}{ref} | {NOM}", desc, body,
+         active="/biens/", jsonld=[ld], priority="0.8", og_image=img(photos[0], 1200) if photos else None, crumb=b["titre"])
 
 
 def vendus():
@@ -583,7 +615,7 @@ def estimation():
                "communes": {code: {k: v for k, v in d.items() if k in ("nom", "maison", "appartement")} for code, d in PRIX["communes"].items()}}
     scripts = f'<script>window.PRIX={json.dumps(prix_js, ensure_ascii=False)};</script><script src="{u("/assets/estimation.js")}?v={VERSION}" defer></script>'
     page("/estimation/", f"Estimation immobilière gratuite à {VILLE} en 2 minutes — {NOM}",
-         f"Estimez gratuitement votre maison ou appartement à {VILLE} et environs. Fourchette de prix fondée sur les ventes réelles de votre commune, affinée par {NOM}.",
+         f"Estimez gratuitement votre maison ou appartement à {VILLE} et environs : une fourchette fondée sur les ventes réelles de votre commune.",
          body, scripts=scripts, priority="0.95", og_image=SITE + B + "/assets/partage-estimation.jpg")
 
 
@@ -703,9 +735,9 @@ l’estimation passe par la connaissance du terrain et une visite.</p>"""
 <section class="section"><div class="wrap"><p class="kicker reveal">Communes voisines</p><h2 class="reveal">Les prix dans le reste du secteur</h2>
 <div class="town-links reveal" style="margin-top:24px">{others}</div></div></section>"""
         prix_txt = f" Prix médian des maisons : {nb(maison['median'])} €/m²." if maison else ""
-        page("/" + commune_slug(nom) + "/", f"Estimation immobilière à {nom} ({cp}) — prix au m² et avis de valeur gratuit",
-             f"Combien vaut votre maison ou appartement à {nom} ?{prix_txt} Estimation gratuite en ligne puis sur place par {NOM}, conseiller We Invest.",
-             body, jsonld=[AGENT_LD], priority="0.7")
+        page("/" + commune_slug(nom) + "/", f"Estimation immobilière {nom} ({cp}) – prix au m²",
+             f"Combien vaut votre bien à {nom} ?{prix_txt} Estimation gratuite par {NOM}, conseiller We Invest.",
+             body, jsonld=[AGENT_LD], priority="0.7", crumb=f"Estimation à {nom}")
 
 
 def legal():
