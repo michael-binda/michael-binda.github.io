@@ -27,10 +27,13 @@ VENDUS = [b for b in BIENS if b["statut"] == "vendu"]
 NOM, TEL, VILLE = C["nom"], C["telephone"], C["ville"]
 TEL_HREF = "tel:" + C["telephone_e164"]
 PAGES = []  # (chemin, priorité) pour le sitemap
-PHOTO = B + "/assets/michael.jpg"          # portrait haute définition
+PHOTO = B + "/assets/michael-web.jpg"      # portrait allégé pour le site (michael.jpg reste la source HD des visuels)
 PHOTO_PETIT = B + "/assets/michael-petit.jpg"
-PHOTO_ABS = SITE + PHOTO
-PARTAGE = SITE + B + "/assets/partage-site.jpg"   # 1200 × 630, format attendu par LinkedIn (scripts/visuel_partage.py)
+PHOTO_ABS = SITE + B + "/assets/michael.jpg"
+OG_DEFAULT = SITE + B + "/assets/partage-site.jpg"   # 1200 x 630 (LinkedIn, Facebook), généré par scripts/visuel_partage.py
+OG_DEFAULT_ALT = f"{C['nom']}, conseiller immobilier We Invest à {C['ville']}"
+LOGO_ABS = SITE + B + "/assets/logo-weinvest.png"
+GEO = {"lat": 49.5197, "lon": 5.7608}   # centre de Longwy, zone d'intervention
 
 def ico(name):
     """Pictogramme au trait, dans l'esprit de la charte (trait bleu foncé + touche turquoise décalée)."""
@@ -77,9 +80,9 @@ def nb(n):
     return (f"{n:,.2f}".rstrip("0").rstrip(".") if isinstance(n, float) else f"{n:,}").replace(",", " ").replace(".", ",")
 
 
-def img(url, w, fmt="auto"):
+def img(url, w):
     if "cdn.weinvest.fr/" in url and "/cdn-cgi/" not in url:
-        return url.replace("cdn.weinvest.fr/", f"cdn.weinvest.fr/cdn-cgi/image/width={w},format={fmt},quality=80/")
+        return url.replace("cdn.weinvest.fr/", f"cdn.weinvest.fr/cdn-cgi/image/width={w},format=auto,quality=80/")
     return url
 
 
@@ -89,14 +92,6 @@ def og_photo(url):
     if "cdn.weinvest.fr/" in url and "/cdn-cgi/" not in url:
         return url.replace("cdn.weinvest.fr/", "cdn.weinvest.fr/cdn-cgi/image/width=1200,height=630,fit=cover,format=jpeg,quality=82/")
     return url
-
-
-def short(text, n=155):
-    """Coupe un texte au dernier mot entier avant n caractères (longueur affichée par Google)."""
-    text = re.sub(r"\s+", " ", text).strip()
-    if len(text) <= n:
-        return text
-    return text[:n - 1].rsplit(" ", 1)[0].rstrip(" ,;:—-") + "…"
 
 
 def is_new(b):
@@ -163,17 +158,17 @@ def card(b, delay=0):
 
 def lead_form(kind, title, button, message_label="Votre message", hidden=None, intro="", message=True):
     hid = "".join(f'<input type="hidden" name="{e(k)}" value="{e(v)}">' for k, v in (hidden or {}).items())
-    msg = f'<div class="field"><label>{message_label}</label><textarea name="message"></textarea></div>' if message else ""
+    msg = f'<div class="field"><label for="{kind}-message">{message_label}</label><textarea id="{kind}-message" name="message"></textarea></div>' if message else ""
     return f"""<div class="lead-box">
 <form class="form" data-lead="{kind}">
   {f'<h3>{title}</h3>' if title else ''}{f'<p class="muted">{intro}</p>' if intro else ''}
   {hid}
-  <div class="row"><div class="field"><label>Prénom</label><input name="prenom" required autocomplete="given-name"></div>
-  <div class="field"><label>Nom</label><input name="nom" required autocomplete="family-name"></div></div>
-  <div class="row"><div class="field"><label>Téléphone</label><input name="tel" type="tel" required autocomplete="tel"></div>
-  <div class="field"><label>E-mail</label><input name="email" type="email" required autocomplete="email"></div></div>
+  <div class="row"><div class="field"><label for="{kind}-prenom">Prénom</label><input id="{kind}-prenom" name="prenom" required autocomplete="given-name"></div>
+  <div class="field"><label for="{kind}-nom">Nom</label><input id="{kind}-nom" name="nom" required autocomplete="family-name"></div></div>
+  <div class="row"><div class="field"><label for="{kind}-tel">Téléphone</label><input id="{kind}-tel" name="tel" type="tel" required autocomplete="tel"></div>
+  <div class="field"><label for="{kind}-email">E-mail</label><input id="{kind}-email" name="email" type="email" required autocomplete="email"></div></div>
   {msg}
-  <input class="hp" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <input class="hp" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true" aria-label="Ne pas remplir">
   <label class="consent"><input type="checkbox" name="consentement" value="oui" required>
   <span>J’accepte que mes informations soient utilisées par {NOM} pour me recontacter au sujet de ma demande. <a href="{u('/confidentialite/')}">Politique de confidentialité</a>.</span></label>
   <p class="form-err">L’envoi n’a pas abouti. Réessayez ou appelez-moi au {TEL}.</p>
@@ -195,31 +190,19 @@ NAV = [("/biens/", "Biens à vendre"), ("/vendus/", "Biens vendus"), ("/vendre/"
        ("/a-propos/", "À propos"), ("/contact/", "Contact")]
 
 
-def page(path, title, description, body, active="", jsonld=None, scripts="", priority="0.6", noindex=False,
-         og_image=None, og_alt=None, og_type="website", crumbs=None, lastmod=None, images=None):
+def page(path, title, description, body, active="", jsonld=None, scripts="", priority="0.6", noindex=False, og_image=None,
+         og_alt=None, og_type="website", lastmod=None, preload_img=None, images=None):
     canonical = SITE + B + path
-    act = ' class="active"'
-    nav = "".join(f'<a href="{u(h)}"{act if h == active else ""}>{t}</a>' for h, t in NAV)
-    graph = [] if noindex else [AGENT_LD] + [j for j in (jsonld or []) if j is not AGENT_LD]
-    if crumbs:
-        trail = [("Accueil", "/")] + crumbs
-        graph.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-            {"@type": "ListItem", "position": i + 1, "name": n, "item": SITE + B + p} for i, (n, p) in enumerate(trail)]})
-    ld = "".join(f'<script type="application/ld+json">{json.dumps(j, ensure_ascii=False)}</script>' for j in graph)
+    act = ' class="active" aria-current="page"'
     if og_image:
-        og = f'<meta property="og:image" content="{e(og_image)}">'
-        if "partage-estimation" in og_image or "height=630" in og_image:
-            og += '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+        og_meta = f'<meta property="og:image" content="{e(og_image)}"><meta property="og:image:alt" content="{e(og_alt or title)}">'
+        if "height=630" in og_image or og_image.endswith("partage-estimation.jpg"):
+            og_meta += '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
     else:
-        og = (f'<meta property="og:image" content="{e(PARTAGE)}"><meta property="og:image:width" content="1200">'
-              f'<meta property="og:image:height" content="630">')
-        og_alt = og_alt or f"{NOM}, conseiller immobilier We Invest à {VILLE}"
-    og += f'<meta property="og:image:alt" content="{e(og_alt or title)}">'
-    if noindex:
-        seo = '<meta name="robots" content="noindex">'
-    else:
-        seo = (f'<link rel="canonical" href="{e(canonical)}">\n'
-               '<meta name="robots" content="index, follow, max-image-preview:large">')
+        og_meta = (f'<meta property="og:image" content="{e(OG_DEFAULT)}"><meta property="og:image:width" content="1200">'
+                   f'<meta property="og:image:height" content="630"><meta property="og:image:alt" content="{e(OG_DEFAULT_ALT)}">')
+    nav = "".join(f'<a href="{u(h)}"{act if h == active else ""}>{t}</a>' for h, t in NAV)
+    ld = "".join(f'<script type="application/ld+json">{json.dumps(j, ensure_ascii=False)}</script>' for j in (jsonld or []))
     towns = "".join(f'<li><a href="{u("/" + commune_slug(n) + "/")}">Estimation à {e(n)}</a></li>' for n, _, _ in COMMUNES[:8])
     maj = datetime.fromisoformat(DATA["mis_a_jour"]).astimezone().strftime("%d/%m/%Y à %Hh%M")
     out = f"""<!doctype html>
@@ -229,28 +212,30 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title>
 <meta name="description" content="{e(description)}">
-{seo}
-<meta property="og:type" content="{og_type}"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="{e(NOM)} · Immobilier {e(VILLE)}">
+{'<meta name="robots" content="noindex">' if noindex else f'<link rel="canonical" href="{e(canonical)}">'}
+<meta property="og:type" content="{og_type}"><meta property="og:locale" content="fr_FR"><meta property="og:site_name" content="{e(NOM)} – Conseiller immobilier We Invest">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}">
-<meta property="og:url" content="{e(canonical)}">{og}
+<meta property="og:url" content="{e(canonical)}">{og_meta}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#172C40">
 <link rel="icon" href="{u('/assets/favicon.svg')}" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.weinvest.fr">
-<link rel="preload" href="{u('/assets/fonts/SourceSansPro-Regular.ttf')}" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="{u('/assets/fonts/SourceSansPro-SemiBold.ttf')}" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="{u('/assets/fonts/SourceSansPro-Regular.woff2')}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{u('/assets/fonts/SourceSansPro-SemiBold.woff2')}" as="font" type="font/woff2" crossorigin>
+{f'<link rel="preload" href="{e(preload_img)}" as="image" fetchpriority="high">' if preload_img else ''}
 <link rel="stylesheet" href="{u('/assets/style.css')}?v={VERSION}">
 {ld}
 </head>
 <body>
+<a class="skip" href="#contenu">Aller au contenu</a>
 <header class="header"><div class="wrap header-in">
   <a class="brand" href="{u('/')}"><img class="brand-logo" src="{u('/assets/logo-weinvest.png')}" alt="We Invest" width="116" height="30"><span class="brand-name">{NOM}<span class="brand-sub">Conseiller à {VILLE}</span></span></a>
-  <nav class="nav" aria-label="Navigation principale">{nav}</nav>
+  <nav class="nav" id="nav-principale" aria-label="Navigation principale">{nav}</nav>
   <a class="header-tel" href="{TEL_HREF}">{TEL}</a>
   <a class="btn btn-cta btn-sm" href="{u('/estimation/')}">Estimer mon bien</a>
-  <button class="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+  <button class="burger" aria-label="Menu" aria-expanded="false" aria-controls="nav-principale"><span></span><span></span><span></span></button>
 </div></header>
-<main>
+<main id="contenu">
 {body}
 </main>
 <footer class="footer"><div class="wrap">
@@ -258,9 +243,9 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
     <div><img class="footer-logo" src="{u('/assets/logo-weinvest-blanc.png')}" alt="We Invest" width="170" height="44" loading="lazy">
       <p class="brand-name">{NOM}</p><p>Conseiller en immobilier We Invest France<br>{C['code_postal']} {VILLE} et environs</p>
       <p><a href="{TEL_HREF}"><strong>{TEL}</strong></a></p></div>
-    <div><h4>Le site</h4><ul>{''.join(f'<li><a href="{u(h)}">{t}</a></li>' for h, t in NAV)}<li><a href="{u('/estimation/')}">Estimer mon bien</a></li></ul></div>
-    <div><h4>Estimation par commune</h4><ul>{towns}</ul></div>
-    <div><h4>Informations</h4><ul>
+    <div><h2 class="footer-h">Le site</h2><ul>{''.join(f'<li><a href="{u(h)}">{t}</a></li>' for h, t in NAV)}<li><a href="{u('/estimation/')}">Estimer mon bien</a></li></ul></div>
+    <div><h2 class="footer-h">Estimation par commune</h2><ul>{towns}</ul></div>
+    <div><h2 class="footer-h">Informations</h2><ul>
       <li><a href="{e(C['bareme_url'])}" target="_blank" rel="noopener">Barème d’honoraires (PDF)</a></li>
       <li><a href="{u('/mentions-legales/')}">Mentions légales</a></li>
       <li><a href="{u('/confidentialite/')}">Confidentialité</a></li>
@@ -289,21 +274,32 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
 
 AGENT_LD = {
     "@context": "https://schema.org", "@type": "RealEstateAgent", "@id": SITE + B + "/#agent",
-    "name": f"{NOM} — Conseiller immobilier We Invest à {VILLE}", "alternateName": NOM, "url": SITE + B + "/",
-    "description": f"Conseiller immobilier We Invest à {VILLE} : estimation, vente et achat de maisons, appartements et terrains dans le Pays-Haut.",
-    "image": [PHOTO_ABS, PARTAGE], "logo": SITE + B + "/assets/logo-weinvest.png",
-    "telephone": C["telephone_e164"], "email": C["email"], "priceRange": "€€", "currenciesAccepted": "EUR",
-    "knowsLanguage": "fr",
+    "name": f"{NOM} — Conseiller immobilier We Invest à {VILLE}", "url": SITE + B + "/", "image": PHOTO_ABS,
+    "telephone": C["telephone_e164"], "email": C["email"], "logo": LOGO_ABS, "priceRange": "€€",
+    "description": f"Conseiller immobilier We Invest à {VILLE} : estimation gratuite, vente de maisons et d'appartements dans le Pays-Haut.",
     "address": {"@type": "PostalAddress", "postalCode": C["code_postal"], "addressLocality": VILLE,
                 "addressRegion": "Grand Est", "addressCountry": "FR"},
+    "geo": {"@type": "GeoCoordinates", "latitude": GEO["lat"], "longitude": GEO["lon"]},
+    "knowsLanguage": "fr",
+    "founder": {"@type": "Person", "name": NOM, "jobTitle": "Conseiller immobilier", "image": PHOTO_ABS},
     "areaServed": [{"@type": "City", "name": n} for n, _, _ in COMMUNES],
-    "employee": {"@type": "Person", "@id": SITE + B + "/#michael", "name": NOM, "jobTitle": "Conseiller immobilier",
-                 "image": PHOTO_ABS, "telephone": C["telephone_e164"], "worksFor": {"@id": SITE + B + "/#agent"}},
     "parentOrganization": {"@type": "Organization", "name": "We Invest France", "url": "https://weinvest.fr"},
     "sameAs": [C["weinvest_url"]] + C.get("profils", []),
 }
-SITE_LD = {"@context": "https://schema.org", "@type": "WebSite", "@id": SITE + B + "/#site", "url": SITE + B + "/",
-           "name": f"{NOM} · Immobilier {VILLE}", "inLanguage": "fr-FR", "publisher": {"@id": SITE + B + "/#agent"}}
+WEBSITE_LD = {"@context": "https://schema.org", "@type": "WebSite", "@id": SITE + B + "/#site", "url": SITE + B + "/",
+              "name": f"{NOM} – Conseiller immobilier à {VILLE}", "inLanguage": "fr-FR", "publisher": {"@id": SITE + B + "/#agent"}}
+
+
+def breadcrumb(*items):
+    """Fil d'Ariane schema.org : items = (nom, chemin)."""
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList",
+            "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": SITE + B + p} for i, (n, p) in enumerate(items)]}
+
+
+def short(text, n=155):
+    """Coupe proprement une description trop longue pour Google (≈ 155 caractères)."""
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[:n - 1].rsplit(" ", 1)[0].rstrip(" ,;:—–-") + "…"
 
 FAQ = [
     ("L’estimation est-elle vraiment gratuite ?",
@@ -376,7 +372,7 @@ def home():
     <div class="hero-note reveal" style="--d:320ms"><span>Gratuit</span><span>Résultat en 2 minutes</span><span>Fondé sur les ventes réelles</span></div>
   </div>
   <div class="hero-visual reveal" style="--d:200ms">
-    <div class="hero-photo"><img src="{e(PHOTO)}" alt="{NOM}, conseiller immobilier We Invest à {VILLE}" width="640" height="800"></div>
+    <div class="hero-photo"><img src="{e(PHOTO)}" alt="{NOM}, conseiller immobilier We Invest à {VILLE}" width="800" height="1200" fetchpriority="high"></div>
     <div class="float-card a"><span class="float-dot"></span><div><strong>{len(VENDUS)}</strong>biens vendus<br>dans le secteur</div></div>
     <div class="float-card b"><div><strong>24 h</strong>pour vous rappeler</div></div>
   </div>
@@ -432,9 +428,9 @@ def home():
 """
     faq_ld = {"@context": "https://schema.org", "@type": "FAQPage",
               "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
-    page("/", f"{NOM}, agent immobilier à {VILLE} | Estimation gratuite",
-         f"Vendez votre maison ou appartement à {VILLE} et environs avec {NOM}, conseiller We Invest. Estimation gratuite en 2 minutes, {len(VENDUS)} biens vendus.",
-         body, jsonld=[SITE_LD, faq_ld], priority="1.0")
+    page("/", f"Agent immobilier à {VILLE} – Estimation gratuite | {NOM}",
+         short(f"Vendez votre maison ou appartement à {VILLE} et environs avec {NOM}, conseiller We Invest. Estimation gratuite en 2 minutes, {len(VENDUS)} biens vendus."),
+         body, jsonld=[AGENT_LD, WEBSITE_LD, faq_ld], priority="1.0", lastmod=DATA["mis_a_jour"], preload_img=PHOTO)
 
 
 def biens_list():
@@ -455,15 +451,16 @@ def biens_list():
 <p id="biens-vide" class="muted center" hidden>Aucun bien dans cette catégorie pour le moment.</p>
 </div></section>
 {cta_band("Vous vendez pour acheter ?", "Commencez par connaître la valeur de votre bien actuel : c’est la base de tout projet d’achat serein.")}"""
-    page("/biens/", f"Biens à vendre à {VILLE} et environs — {NOM}",
-         f"{len(EN_VENTE)} maisons, appartements et terrains à vendre à {VILLE}, Gorcy, Réhon, Mexy et alentours. Annonces à jour, visites sur rendez-vous.",
-         body, active="/biens/", priority="0.9", crumbs=[("Biens à vendre", "/biens/")])
+    page("/biens/", f"Maisons et appartements à vendre à {VILLE} | {NOM}",
+         short(f"{len(EN_VENTE)} maisons, appartements et terrains à vendre à {VILLE}, Gorcy, Réhon, Mexy et alentours. Annonces à jour, visites sur rendez-vous."),
+         body, active="/biens/", priority="0.9", lastmod=DATA["mis_a_jour"],
+         jsonld=[breadcrumb(("Accueil", "/"), ("Biens à vendre", "/biens/"))])
 
 
 def bien_detail(b):
     photos = b.get("photos") or []
     lazy = 'loading="lazy"'
-    thumbs = "".join(f'<button type="button" aria-label="Agrandir la photo {i + 1}"><img src="{e(img(p, 1200 if i == 0 else 600))}" alt="{e(b["titre"])} — photo {i + 1}" {"" if i == 0 else lazy}></button>'
+    thumbs = "".join(f'<button type="button" aria-label="Agrandir la photo {i + 1}"><img src="{e(img(p, 1200 if i == 0 else 600))}" alt="{e(b["titre"])} — photo {i + 1}" {'fetchpriority="high"' if i == 0 else lazy}></button>'
                      for i, p in enumerate(photos[:5]))
     gallery = (f'<div class="gallery" data-photos="{e(json.dumps([img(p, 1600) for p in photos]))}">{thumbs}'
                f'<span class="gallery-count">{len(photos)} photos</span></div>') if photos else ""
@@ -493,7 +490,7 @@ def bien_detail(b):
     status = '<p class="pill pill-compromis" style="display:inline-block">Sous compromis</p>' if compromis(b) else ""
     mention = e(b.get("prix_mention") or "honoraires inclus")
     body = f"""<div class="wrap">
-<p class="crumbs"><a href="{u('/')}">Accueil</a> › <a href="{u('/biens/')}">Biens à vendre</a> › {e(b['titre'])}</p>
+<nav class="crumbs" aria-label="Fil d’Ariane"><a href="{u('/')}">Accueil</a> › <a href="{u('/biens/')}">Biens à vendre</a> › <span aria-current="page">{e(b['titre'])}</span></nav>
 {gallery}
 <div class="detail">
   <div>
@@ -516,42 +513,38 @@ def bien_detail(b):
   </div></aside>
 </div></div>
 {cta_band("Vous avez un bien à vendre dans le secteur ?", "Découvrez sa valeur en 2 minutes, à partir des ventes réelles de votre commune.")}"""
-    url = SITE + B + "/biens/" + b["slug"] + "/"
-    prix_txt = euro(b["prix"]) if b.get("prix") else "Prix sur demande"
-    home_type = {"Appartement": "Apartment", "Maison": "SingleFamilyResidence"}.get(b["type"], "Place")
-    about = {"@type": home_type, "name": b["titre"],
-             "address": {"@type": "PostalAddress", "postalCode": b["cp"], "addressLocality": b["ville"], "addressCountry": "FR"}}
-    if b.get("lat") and b.get("lon"):
-        about["geo"] = {"@type": "GeoCoordinates", "latitude": b["lat"], "longitude": b["lon"]}
-    if b.get("surface"):
-        about["floorSize"] = {"@type": "QuantitativeValue", "value": b["surface"], "unitCode": "MTK"}
-    if b.get("pieces") and home_type != "Place":
-        about["numberOfRooms"] = b["pieces"]
-    if b.get("chambres") and home_type != "Place":
-        about["numberOfBedrooms"] = b["chambres"]
-    offer = {"@type": "Offer", "priceCurrency": "EUR", "url": url, "offeredBy": {"@id": SITE + B + "/#agent"},
-             "availability": "https://schema.org/" + ("LimitedAvailability" if compromis(b) else "InStock")}
+    ld = {"@context": "https://schema.org", "@type": "RealEstateListing", "name": b["titre"], "url": SITE + B + "/biens/" + b["slug"] + "/",
+          "image": photos[:8],
+          "about": {"@type": "Apartment" if b["type"] == "Appartement" else "House" if b["type"] == "Maison" else "Place",
+                    "name": b["titre"],
+                    "address": {"@type": "PostalAddress", "postalCode": b["cp"], "addressLocality": b["ville"], "addressCountry": "FR"}},
+          "offers": {"@type": "Offer", "priceCurrency": "EUR", "businessFunction": "http://purl.org/goodrelations/v1#Sell",
+                     "availability": "https://schema.org/LimitedAvailability" if compromis(b) else "https://schema.org/InStock",
+                     "offeredBy": {"@id": SITE + B + "/#agent"}}}
     if b.get("prix"):
-        offer["price"] = b["prix"]
-    ld = {"@context": "https://schema.org", "@type": "RealEstateListing", "name": b["titre"], "url": url,
-          "description": short(b.get("description") or b["titre"], 300), "image": photos[:8], "about": about, "offers": offer}
+        ld["offers"]["price"] = b["prix"]
     if b.get("date_publication"):
         ld["datePosted"] = b["date_publication"]
-    # Description : prix, surface, chambres, puis le début du texte de l'annonce
-    bits = [f"{b['titre']} : {prix_txt}" + (f" {mention}" if b.get("prix") else "")]
+    if b.get("description"):
+        ld["description"] = short(b["description"], 300)
+    if b.get("lat") and b.get("lon"):
+        ld["about"]["geo"] = {"@type": "GeoCoordinates", "latitude": b["lat"], "longitude": b["lon"]}
     if b.get("surface"):
-        bits.append(f"{nb(b['surface'])} m²")
+        ld["about"]["floorSize"] = {"@type": "QuantitativeValue", "value": b["surface"], "unitCode": "MTK"}
+    if b.get("pieces"):
+        ld["about"]["numberOfRooms"] = b["pieces"]
     if b.get("chambres"):
-        bits.append(f"{b['chambres']} chambre{'s' if b['chambres'] > 1 else ''}")
-    desc = ", ".join(bits) + ". " + (b.get("description") or f"Visite sur rendez-vous avec {NOM}, {TEL}.")
-    jour = (b.get("date_publication") or b.get("premiere_vue") or "")[:10] or None
-    titre = f"{b['titre']} — {prix_txt}"
-    titre = titre if len(titre) + len(NOM) + 3 > 60 else f"{titre} | {NOM}"
-    page("/biens/" + b["slug"] + "/", titre, short(desc), body,
-         active="/biens/", jsonld=[ld], priority="0.8", og_type="article",
-         og_image=og_photo(photos[0]) if photos else None, og_alt=f"{b['titre']} — photo principale",
-         crumbs=[("Biens à vendre", "/biens/"), (b["titre"], "/biens/" + b["slug"] + "/")],
-         lastmod=jour, images=photos[:10])
+        ld["about"]["numberOfBedrooms"] = b["chambres"]
+    prix_txt = f"{euro(b['prix'])} {mention}" if b.get("prix") else "Prix sur demande"
+    desc = short(f"{b['titre']} — {prix_txt}. " + (f"{nb(b['surface'])} m²" + (f", {b['chambres']} ch." if b.get("chambres") else "") + ", " if b.get("surface") else "")
+                 + (f"DPE {b['dpe']}. " if b.get("dpe") else "") + f"Visite sur rendez-vous avec {NOM}, {TEL}.")
+    title = f"{b['titre']} – {euro(b['prix'])}" if b.get("prix") else b["titre"]
+    if len(title) + len(NOM) + 3 <= 65:
+        title += f" | {NOM}"
+    page("/biens/" + b["slug"] + "/", title, desc, body,
+         active="/biens/", jsonld=[ld, breadcrumb(("Accueil", "/"), ("Biens à vendre", "/biens/"), (b["titre"], "/biens/" + b["slug"] + "/"))],
+         priority="0.8", og_image=og_photo(photos[0]) if photos else None, og_alt=b["titre"],
+         lastmod=b.get("date_publication"), images=photos[:10], preload_img=img(photos[0], 1200) if photos else None)
 
 
 def vendus():
@@ -565,9 +558,9 @@ def vendus():
 <p><a class="btn btn-cta" href="{u('/estimation/')}">Estimer mon bien <span class="arrow">→</span></a></p></div></section>
 <section class="section" style="padding-top:0"><div class="wrap"><div class="grid g4">{''.join(card(b, i % 4 * 70) for i, b in enumerate(VENDUS))}</div></div></section>
 {cta_band()}"""
-    page("/vendus/", f"Biens vendus à {VILLE} et environs — {NOM}",
-         f"{len(VENDUS)} maisons et appartements vendus par {NOM} à {', '.join(t for t, _ in top[:5])}. Confiez-moi la vente de votre bien.",
-         body, active="/vendus/", priority="0.7", crumbs=[("Biens vendus", "/vendus/")])
+    page("/vendus/", f"Biens vendus à {VILLE} et environs | {NOM}",
+         short(f"{len(VENDUS)} maisons et appartements vendus par {NOM} à {', '.join(t for t, _ in top[:5])}. Confiez-moi la vente de votre bien."),
+         body, active="/vendus/", priority="0.7", lastmod=DATA["mis_a_jour"])
 
 
 def estimation():
@@ -598,34 +591,34 @@ def estimation():
 
 <div class="est-step" data-step="surface"><h2>Quelle est sa surface ?</h2>
 <div class="form"><div class="row">
-<div class="field" data-only="maison appartement autre"><label>Surface habitable (m²)</label><input name="surface" type="number" inputmode="decimal" min="9" max="1500" placeholder="Ex. 95"></div>
-<div class="field" data-only="maison appartement autre"><label>Nombre de pièces</label><select name="pieces"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 ou plus</option></select></div>
-</div><div class="field" data-only="maison terrain"><label>Surface du terrain (m²)</label><input name="terrain" type="number" inputmode="decimal" min="0" placeholder="Ex. 450"></div></div>
+<div class="field" data-only="maison appartement autre"><label for="est-surface">Surface habitable (m²)</label><input id="est-surface" name="surface" type="number" inputmode="decimal" min="9" max="1500" placeholder="Ex. 95"></div>
+<div class="field" data-only="maison appartement autre"><label for="est-pieces">Nombre de pièces</label><select id="est-pieces" name="pieces"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 ou plus</option></select></div>
+</div><div class="field" data-only="maison terrain"><label for="est-terrain">Surface du terrain (m²)</label><input id="est-terrain" name="terrain" type="number" inputmode="decimal" min="0" placeholder="Ex. 450"></div></div>
 {nav()}</div>
 
 <div class="est-step" data-step="etat"><h2>Dans quel état est-il ?</h2>
 <div data-only="maison appartement autre">
 <div class="choices">{choice('etat', 'renover', 'À rénover', '', 'gros travaux à prévoir')}{choice('etat', 'rafraichir', 'À rafraîchir', '', 'peintures, sols, décoration')}{choice('etat', 'bon', 'Bon état', '', 'habitable sans travaux')}{choice('etat', 'neuf', 'Refait à neuf ou récent', '', 'rénové il y a moins de 5 ans')}</div>
 <div class="form"><div class="row">
-<div class="field"><label>Classe énergie (DPE)</label><select name="dpe"><option value="inconnu">Je ne sais pas</option><option value="ab">A ou B</option><option value="cd">C ou D</option><option value="e">E</option><option value="fg">F ou G</option></select></div>
+<div class="field"><label for="est-dpe">Classe énergie (DPE)</label><select id="est-dpe" name="dpe"><option value="inconnu">Je ne sais pas</option><option value="ab">A ou B</option><option value="cd">C ou D</option><option value="e">E</option><option value="fg">F ou G</option></select></div>
 <div class="field"><label>Les atouts</label>
 <label class="consent" style="font-size:.95rem;margin-bottom:6px"><input type="checkbox" name="garage"><span>Garage ou stationnement privé</span></label>
 <label class="consent" style="font-size:.95rem"><input type="checkbox" name="exterieur"><span>Jardin, terrasse ou balcon</span></label></div>
 </div></div></div>
-<div data-only="terrain" hidden><div class="field"><label>Le terrain est-il constructible ?</label><select name="constructible"><option value="">Je ne sais pas</option><option>Oui</option><option>Non</option></select></div></div>
+<div data-only="terrain" hidden><div class="field"><label for="est-constructible">Le terrain est-il constructible ?</label><select id="est-constructible" name="constructible"><option value="">Je ne sais pas</option><option>Oui</option><option>Non</option></select></div></div>
 {nav()}</div>
 
 <div class="est-step" data-step="projet"><h2>Quand souhaitez-vous vendre ?</h2>
 <div class="choices">{choice('delai', 'Dès que possible', 'Dès que possible', '')}{choice('delai', 'Dans les 6 mois', 'Dans les 6 mois', '')}{choice('delai', 'Dans plus de 6 mois', 'Dans plus de 6 mois', '')}{choice('delai', 'Je me renseigne', 'Je me renseigne', '', 'pas de projet précis')}</div>
-<div class="field"><label>Vous êtes…</label><select name="proprietaire"><option>Propriétaire du bien</option><option>Héritier ou membre de la famille</option><option>Futur acquéreur</option><option>Autre</option></select></div>
+<div class="field"><label for="est-proprietaire">Vous êtes…</label><select id="est-proprietaire" name="proprietaire"><option>Propriétaire du bien</option><option>Héritier ou membre de la famille</option><option>Futur acquéreur</option><option>Autre</option></select></div>
 {nav()}</div>
 
 <div class="est-step" data-step="contact"><h2>Votre estimation est prête</h2>
 <div class="locked"><b>000 000 € – 000 000 €</b><span>Indiquez où vous l’envoyer pour l’afficher</span></div>
 <div class="form">
-<div class="row"><div class="field"><label>Prénom</label><input name="prenom" autocomplete="given-name"></div><div class="field"><label>Nom</label><input name="nom" autocomplete="family-name"></div></div>
-<div class="row"><div class="field"><label>Téléphone</label><input name="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></div><div class="field"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div></div>
-<label class="consent"><input type="checkbox" name="consent"><span>J’accepte que {NOM} utilise ces informations pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank">Politique de confidentialité</a>.</span></label>
+<div class="row"><div class="field"><label for="est-prenom">Prénom</label><input id="est-prenom" name="prenom" autocomplete="given-name"></div><div class="field"><label for="est-nom">Nom</label><input id="est-nom" name="nom" autocomplete="family-name"></div></div>
+<div class="row"><div class="field"><label for="est-tel">Téléphone</label><input id="est-tel" name="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></div><div class="field"><label for="est-email">E-mail</label><input id="est-email" name="email" type="email" autocomplete="email"></div></div>
+<label class="consent"><input type="checkbox" name="consent"><span>J’accepte que {NOM} utilise ces informations, ainsi que la provenance de ma visite (page et lien d’arrivée), pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank">Politique de confidentialité</a>.</span></label>
 </div>
 {nav(label="Afficher mon estimation")}</div>
 
@@ -633,7 +626,7 @@ def estimation():
 <div class="result-body"></div>
 <div class="result-actions">
 <h3>Affinez-la gratuitement avec une visite</h3>
-<div class="field"><label>Quand puis-je vous appeler ?</label><select name="creneau"><option value="">Peu importe</option><option>En matinée</option><option>Entre midi et deux</option><option>En fin d’après-midi</option><option>En soirée</option></select></div>
+<div class="field"><label for="est-creneau">Quand puis-je vous appeler ?</label><select id="est-creneau" name="creneau"><option value="">Peu importe</option><option>En matinée</option><option>Entre midi et deux</option><option>En fin d’après-midi</option><option>En soirée</option></select></div>
 <button class="btn btn-cta btn-block" type="button" id="est-rdv">Être rappelé par {NOM} <span class="arrow">→</span></button>
 <a class="btn btn-ghost btn-block" href="{TEL_HREF}">Appeler maintenant : {TEL}</a>
 </div></div>
@@ -649,10 +642,10 @@ def estimation():
     prix_js = {"annees": PRIX["annees"], "secteur": PRIX["secteur"],
                "communes": {code: {k: v for k, v in d.items() if k in ("nom", "maison", "appartement")} for code, d in PRIX["communes"].items()}}
     scripts = f'<script>window.PRIX={json.dumps(prix_js, ensure_ascii=False)};</script><script src="{u("/assets/estimation.js")}?v={VERSION}" defer></script>'
-    page("/estimation/", f"Estimation immobilière gratuite à {VILLE} — {NOM}",
-         f"Estimez gratuitement votre maison ou appartement à {VILLE} et environs : une fourchette fondée sur les ventes réelles de votre commune, en 2 minutes.",
-         body, scripts=scripts, priority="0.95", crumbs=[("Estimation", "/estimation/")],
-         og_image=SITE + B + "/assets/partage-estimation.jpg", og_alt=f"Estimation gratuite de votre bien à {VILLE}")
+    page("/estimation/", f"Estimation immobilière gratuite à {VILLE} | {NOM}",
+         short(f"Estimez gratuitement votre maison ou appartement à {VILLE} et environs : une fourchette fondée sur les ventes réelles de votre commune, en 2 minutes."),
+         body, scripts=scripts, priority="0.95", og_image=SITE + B + "/assets/partage-estimation.jpg",
+         og_alt=f"Estimation gratuite de votre bien à {VILLE}")
 
 
 def vendre():
@@ -677,9 +670,9 @@ def vendre():
 <p class="muted reveal" style="margin-top:30px">Honoraires selon le <a href="{e(C['bareme_url'])}" target="_blank" rel="noopener">barème We Invest France</a>, dus uniquement en cas de vente.</p>
 </div></section>
 {cta_band()}"""
-    page("/vendre/", f"Vendre sa maison ou son appartement à {VILLE} — {NOM}",
-         f"Estimation, mise en valeur, diffusion, visites qualifiées, suivi jusqu’au notaire : la méthode de {NOM} pour vendre à {VILLE} au bon prix.",
-         body, active="/vendre/", priority="0.8", crumbs=[("Vendre avec moi", "/vendre/")])
+    page("/vendre/", f"Vendre sa maison ou son appartement à {VILLE} | {NOM}",
+         f"Estimation, mise en valeur, diffusion, visites qualifiées et accompagnement jusqu’au notaire : la méthode de {NOM} pour vendre à {VILLE} au bon prix.",
+         body, active="/vendre/", priority="0.8")
 
 
 def a_propos():
@@ -691,7 +684,7 @@ def a_propos():
 <p>Parce que l’immobilier est bien plus qu’une transaction, c’est un véritable projet de vie, je vous offre un service personnalisé et des conseils adaptés à vos besoins. Que vous soyez vendeur ou acquéreur, je suis là pour vous guider avec passion et détermination.</p>
 <div class="big-numbers"><div><b>{len(VENDUS)}</b><span>biens vendus</span></div><div><b>{len(EN_VENTE)}</b><span>biens en vente</span></div><div><b>24 h</b><span>pour vous rappeler</span></div></div>
 <p><a class="btn btn-cta" href="{u('/contact/')}">Me contacter <span class="arrow">→</span></a> &nbsp; <a class="btn btn-ghost" href="{TEL_HREF}">{TEL}</a></p></div>
-<div class="hero-photo reveal" style="max-width:440px;margin-left:auto"><img src="{e(PHOTO)}" alt="{NOM}, conseiller immobilier We Invest à {VILLE}" width="1200" height="1800" loading="lazy"></div>
+<div class="hero-photo reveal" style="max-width:440px;margin-left:auto"><img src="{e(PHOTO)}" alt="{NOM}, conseiller immobilier We Invest à {VILLE}" width="800" height="1200"></div>
 </div></section>
 <section class="section section-white"><div class="wrap">
 <p class="kicker reveal">Mon secteur</p><h2 class="reveal">Le Pays-Haut, de {VILLE} aux frontières</h2>
@@ -702,7 +695,7 @@ def a_propos():
 {cta_band()}"""
     page("/a-propos/", f"{NOM}, conseiller immobilier We Invest à {VILLE}",
          f"Qui est {NOM} ? Agent mandataire immobilier We Invest à {VILLE} : son secteur, sa façon de travailler, ses résultats.",
-         body, active="/a-propos/", priority="0.6", og_type="profile", crumbs=[("À propos", "/a-propos/")])
+         body, active="/a-propos/", jsonld=[AGENT_LD], priority="0.6", og_type="profile")
 
 
 def contact():
@@ -715,9 +708,9 @@ def contact():
 <p class="muted">Vous préférez connaître d’abord la valeur de votre bien ? <a class="link" href="{u('/estimation/')}">Estimation en ligne →</a></p></div>
 <div class="panel reveal">{lead_form('contact', 'Écrivez-moi', 'Envoyer ma demande')}</div>
 </div></section>"""
-    page("/contact/", f"Contacter {NOM}, agent immobilier à {VILLE}",
+    page("/contact/", f"Contact – {NOM}, agent immobilier à {VILLE}",
          f"Contactez {NOM}, conseiller immobilier We Invest à {VILLE} : {TEL}. Réponse sous 24 h ouvrées.",
-         body, active="/contact/", priority="0.7", crumbs=[("Contact", "/contact/")])
+         body, active="/contact/", jsonld=[AGENT_LD], priority="0.7")
 
 
 def commune_pages():
@@ -770,12 +763,11 @@ l’estimation passe par la connaissance du terrain et une visite.</p>"""
 {mine}{selling}
 <section class="section"><div class="wrap"><p class="kicker reveal">Communes voisines</p><h2 class="reveal">Les prix dans le reste du secteur</h2>
 <div class="town-links reveal" style="margin-top:24px">{others}</div></div></section>"""
-        if maison:
-            desc = f"Prix au m² à {nom} : {nb(maison['median'])} €/m² pour une maison (ventes {ANNEES}). Estimation gratuite en ligne, puis sur place par {NOM}."
-        else:
-            desc = f"Combien vaut votre maison ou appartement à {nom} ? Estimation gratuite en ligne, puis avis de valeur sur place par {NOM}, conseiller We Invest."
-        page("/" + commune_slug(nom) + "/", f"Prix immobilier et estimation à {nom} ({cp})", short(desc), body, priority="0.7",
-             crumbs=[(f"Estimation à {nom}", "/" + commune_slug(nom) + "/")])
+        prix_txt = f" Maisons : {nb(maison['median'])} €/m² en médiane." if maison else ""
+        title = f"Estimation immobilière à {nom} ({cp}) – prix au m²" if cp else f"Estimation immobilière à {nom} – prix au m²"
+        page("/" + commune_slug(nom) + "/", title,
+             short(f"Combien vaut votre bien à {nom} ?{prix_txt} Estimation gratuite en ligne puis sur place par {NOM}, conseiller We Invest."),
+             body, jsonld=[AGENT_LD, breadcrumb(("Accueil", "/"), (f"Estimation à {nom}", "/" + commune_slug(nom) + "/"))], priority="0.7")
 
 
 def legal():
@@ -810,7 +802,9 @@ Elles sont enregistrées dans un tableur Google (Google Ireland Ltd) et transmis
 <h2>Combien de temps ?</h2><p>Trois ans au maximum après notre dernier échange, puis elles sont supprimées.</p>
 <h2>Vos droits</h2><p>Vous pouvez à tout moment accéder à vos données, les faire rectifier ou supprimer, retirer votre consentement ou vous opposer à leur utilisation, en m’écrivant à {C['email']}.
 Vous pouvez aussi vous inscrire sur la liste d’opposition au démarchage téléphonique Bloctel (bloctel.gouv.fr) et saisir la CNIL (cnil.fr).</p>
-<h2>Cookies</h2><p>Ce site n’utilise aucun cookie publicitaire ni outil de mesure d’audience. Aucun bandeau de consentement n’est donc nécessaire.
+<h2>Provenance de votre demande</h2><p>Quand vous envoyez un formulaire, je reçois aussi la page depuis laquelle vous l’avez envoyé, la première page vue pendant votre visite et la façon dont vous êtes arrivé sur le site (par exemple une publicité Facebook, une recherche Google ou un flyer, et le nom du site précédent le cas échéant).
+Cela me permet de savoir quelles annonces et quelles pages amènent des demandes. Ces informations sont conservées dans votre navigateur le temps de la visite (stockage de session, effacé à la fermeture de l’onglet), ne sont jamais transmises à un tiers et ne me parviennent qu’avec la demande que vous choisissez d’envoyer.</p>
+<h2>Cookies</h2><p>Ce site n’utilise aucun cookie, ni publicitaire ni de mesure d’audience, et aucun pixel de réseau social. Aucun bandeau de consentement n’est donc nécessaire.
 La recherche d’adresse du formulaire d’estimation interroge le service public de géocodage (data.geopf.fr), et le badge d’avis est fourni par Opinion System.</p>
 </div></section>"""
     page("/confidentialite/", f"Politique de confidentialité — {NOM}", f"Comment {NOM} utilise et protège les données recueillies sur ce site.", body, priority="0.2")
@@ -820,16 +814,13 @@ def extras():
     page("/404.html", "Page introuvable", "Cette page n’existe pas ou plus.",
          f'<section class="page-hero"><div class="wrap center"><h1 style="margin-inline:auto">Cette page n’existe plus.</h1><p class="lead">Le bien a peut-être été vendu. Découvrez ceux qui sont disponibles.</p>'
          f'<p><a class="btn btn-cta" href="{u("/biens/")}">Voir les biens à vendre</a></p></div></section>', noindex=True)
-    # lastmod : date réelle pour les annonces, date du jour pour les pages qui listent des biens (elles changent
-    # à chaque synchronisation), aucune pour les pages légales qui ne bougent pas.
-    statiques = {"/mentions-legales/", "/confidentialite/"}
-    rows = []
-    for p, pr, lm, imgs in PAGES:
-        lm = lm or (None if p in statiques else NOW.strftime("%Y-%m-%d"))
-        im = "".join(f"<image:image><image:loc>{e(i)}</image:loc></image:image>" for i in imgs)
-        rows.append(f"<url><loc>{e(SITE + B + p)}</loc>{f'<lastmod>{lm}</lastmod>' if lm else ''}<priority>{pr}</priority>{im}</url>")
+    def lm(d):
+        return f"<lastmod>{d[:10]}</lastmod>" if d else ""
+    def ims(lst):  # photos des annonces, pour Google Images
+        return "".join(f"<image:image><image:loc>{e(i)}</image:loc></image:image>" for i in lst)
+    urls = "\n".join(f"<url><loc>{e(SITE + B + p)}</loc>{lm(d)}<priority>{pr}</priority>{ims(im)}</url>" for p, pr, d, im in PAGES)
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-                                      'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + "\n".join(rows) + "\n</urlset>\n", encoding="utf-8")
+                                      f'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n{urls}\n</urlset>\n', encoding="utf-8")
     # Fichier de validation Google Search Console (ne pas supprimer)
     (DIST / "google1a13c38b62c0cc23.html").write_text("google-site-verification: google1a13c38b62c0cc23.html", encoding="utf-8")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE + B}/sitemap.xml\n", encoding="utf-8")
