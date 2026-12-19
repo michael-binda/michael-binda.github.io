@@ -171,10 +171,10 @@ def lead_form(kind, title, button, message_label="Votre message", hidden=None, i
   <input class="hp" name="site_web" tabindex="-1" autocomplete="off" aria-hidden="true" aria-label="Ne pas remplir">
   <label class="consent"><input type="checkbox" name="consentement" value="oui" required>
   <span>J’accepte que mes informations soient utilisées par {NOM} pour me recontacter au sujet de ma demande. <a href="{u('/confidentialite/')}">Politique de confidentialité</a>.</span></label>
-  <p class="form-err">L’envoi n’a pas abouti. Réessayez ou appelez-moi au {TEL}.</p>
+  <p class="form-err" role="alert">L’envoi n’a pas abouti. Réessayez ou appelez-moi au {TEL}.</p>
   <button class="btn btn-cta btn-block" type="submit">{button} <span class="arrow">→</span></button>
 </form>
-<div class="form-ok"><div class="tick">✓</div><h3>Demande bien reçue</h3><p>Merci. Je vous rappelle sous 24 h ouvrées.<br>Besoin d’une réponse immédiate ? <a class="link" href="{TEL_HREF}">{TEL}</a></p></div>
+<div class="form-ok" role="status"><div class="tick" aria-hidden="true">✓</div><h3>Demande bien reçue</h3><p>Merci. Je vous rappelle sous 24 h ouvrées.<br>Besoin d’une réponse immédiate ? <a class="link" href="{TEL_HREF}">{TEL}</a></p></div>
 </div>"""
 
 
@@ -578,63 +578,78 @@ def estimation():
                 f'{svg}{label}{f"<small>{small}</small>" if small else ""}</span></label>')
 
     def nav(first=False, label="Continuer"):
-        back = "" if first else '<button class="est-back" type="button" data-back>← Retour</button>'
-        return f'<p class="form-err"></p><div class="est-nav">{back or "<span></span>"}<button class="btn btn-cta" type="button" data-next>{label} <span class="arrow">→</span></button></div>'
+        back = "" if first else '<button class="est-back" type="button" data-back><span aria-hidden="true">←</span> Retour</button>'
+        return (f'<p class="form-err" role="alert"></p><div class="est-nav">{back or "<span></span>"}'
+                f'<button class="btn btn-cta" type="button" data-next>{label} <span class="arrow" aria-hidden="true">→</span></button></div>')
+
+    def h2(step, text):
+        return f'<h2 id="est-h-{step}" tabindex="-1">{text}</h2>'
+
+    req = '<span class="req" aria-hidden="true">*</span>'
+    opt = '<span class="opt">(facultatif)</span>'
 
     body = f"""<section class="page-hero"><div class="wrap center"><p class="kicker">Estimation gratuite</p>
 <h1 style="margin-inline:auto">Combien vaut votre bien ?</h1>
 <p class="lead">Six questions, deux minutes. Une fourchette fondée sur les ventes réelles de votre commune.</p></div></section>
 <section class="section" style="padding-top:0"><div class="wrap"><div class="est-shell panel" id="estimation">
-<div class="progress"><i></i></div><div class="progress-label"><span class="progress-n">Étape 1 sur 6</span><span>Gratuit · sans engagement</span></div>
+<div class="progress" role="progressbar" aria-label="Avancement de l’estimation" aria-valuemin="0" aria-valuemax="6" aria-valuenow="1" aria-valuetext="Étape 1 sur 6"><i></i></div>
+<div class="progress-label"><span class="progress-n" aria-live="polite">Étape 1 sur 6</span><span>Gratuit · sans engagement</span></div>
+<p class="est-legend muted">Les champs marqués {req.replace(' aria-hidden="true"', '')} sont obligatoires.</p>
 
-<div class="est-step active" data-step="adresse"><h2>Où se situe votre bien ?</h2>
-<p class="muted">L’adresse sert uniquement à retrouver les ventes comparables autour de chez vous.</p>
-<div class="field ac"><label for="est-adresse">Adresse du bien</label><input id="est-adresse" placeholder="Ex. 12 rue de Metz, Longwy" autocomplete="off"><div class="ac-list"></div></div>
+<div class="est-step active" data-step="adresse" role="group" aria-labelledby="est-h-adresse">{h2('adresse', 'Où se situe votre bien ?')}
+<p class="muted" id="est-adresse-aide">L’adresse sert uniquement à retrouver les ventes comparables autour de chez vous.</p>
+<div class="field ac"><label for="est-adresse">Adresse du bien {req}</label>
+<input id="est-adresse" name="adresse" placeholder="Ex. 12 rue de Metz, Longwy" autocomplete="off" required aria-required="true"
+ role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="est-adresse-liste" aria-describedby="est-adresse-aide" enterkeyhint="next">
+<div class="ac-list" id="est-adresse-liste" role="listbox" aria-label="Adresses proposées"></div>
+<p class="sr-only" aria-live="polite" id="est-adresse-statut"></p></div>
 {nav(first=True)}</div>
 
-<div class="est-step" data-step="type"><h2>Quel type de bien ?</h2>
-<div class="choices c4">{choice('type', 'maison', 'Maison', 'home')}{choice('type', 'appartement', 'Appartement', 'building')}{choice('type', 'terrain', 'Terrain', 'land')}{choice('type', 'autre', 'Autre', 'store', 'immeuble, local…')}</div>
+<div class="est-step" data-step="type" role="group" aria-labelledby="est-h-type">{h2('type', 'Quel type de bien ?')}
+<div class="choices c4" role="radiogroup" aria-labelledby="est-h-type" aria-required="true">{choice('type', 'maison', 'Maison', 'home')}{choice('type', 'appartement', 'Appartement', 'building')}{choice('type', 'terrain', 'Terrain', 'land')}{choice('type', 'autre', 'Autre', 'store', 'immeuble, local…')}</div>
 {nav()}</div>
 
-<div class="est-step" data-step="surface"><h2>Quelle est sa surface ?</h2>
+<div class="est-step" data-step="surface" role="group" aria-labelledby="est-h-surface">{h2('surface', 'Quelle est sa surface ?')}
 <div class="form"><div class="row">
-<div class="field" data-only="maison appartement autre"><label for="est-surface">Surface habitable (m²)</label><input id="est-surface" name="surface" type="number" inputmode="decimal" min="9" max="1500" placeholder="Ex. 95"></div>
-<div class="field" data-only="maison appartement autre"><label for="est-pieces">Nombre de pièces</label><select id="est-pieces" name="pieces"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 ou plus</option></select></div>
-</div><div class="field" data-only="maison terrain"><label for="est-terrain">Surface du terrain (m²)</label><input id="est-terrain" name="terrain" type="number" inputmode="decimal" min="0" placeholder="Ex. 450"></div></div>
+<div class="field" data-only="maison appartement autre"><label for="est-surface">Surface habitable (m²) {req}</label><input id="est-surface" name="surface" type="text" inputmode="decimal" autocomplete="off" required aria-required="true" placeholder="Ex. 95" enterkeyhint="next"></div>
+<div class="field" data-only="maison appartement autre"><label for="est-pieces">Nombre de pièces {opt}</label><select id="est-pieces" name="pieces"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 ou plus</option></select></div>
+</div><div class="field" data-only="maison terrain"><label for="est-terrain">Surface du terrain (m²) <span data-only="terrain" hidden>{req}</span><span data-only="maison">{opt}</span></label><input id="est-terrain" name="terrain" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex. 450" enterkeyhint="next"></div></div>
 {nav()}</div>
 
-<div class="est-step" data-step="etat"><h2>Dans quel état est-il ?</h2>
+<div class="est-step" data-step="etat" role="group" aria-labelledby="est-h-etat">{h2('etat', 'Dans quel état est-il ?')}
 <div data-only="maison appartement autre">
-<div class="choices">{choice('etat', 'renover', 'À rénover', '', 'gros travaux à prévoir')}{choice('etat', 'rafraichir', 'À rafraîchir', '', 'peintures, sols, décoration')}{choice('etat', 'bon', 'Bon état', '', 'habitable sans travaux')}{choice('etat', 'neuf', 'Refait à neuf ou récent', '', 'rénové il y a moins de 5 ans')}</div>
+<div class="choices" role="radiogroup" aria-labelledby="est-h-etat" aria-required="true">{choice('etat', 'renover', 'À rénover', '', 'gros travaux à prévoir')}{choice('etat', 'rafraichir', 'À rafraîchir', '', 'peintures, sols, décoration')}{choice('etat', 'bon', 'Bon état', '', 'habitable sans travaux')}{choice('etat', 'neuf', 'Refait à neuf ou récent', '', 'rénové il y a moins de 5 ans')}</div>
 <div class="form"><div class="row">
 <div class="field"><label for="est-dpe">Classe énergie (DPE)</label><select id="est-dpe" name="dpe"><option value="inconnu">Je ne sais pas</option><option value="ab">A ou B</option><option value="cd">C ou D</option><option value="e">E</option><option value="fg">F ou G</option></select></div>
-<div class="field"><label>Les atouts</label>
-<label class="consent" style="font-size:.95rem;margin-bottom:6px"><input type="checkbox" name="garage"><span>Garage ou stationnement privé</span></label>
-<label class="consent" style="font-size:.95rem"><input type="checkbox" name="exterieur"><span>Jardin, terrasse ou balcon</span></label></div>
+<fieldset class="field atouts"><legend>Les atouts</legend>
+<label class="consent"><input type="checkbox" name="garage"><span>Garage ou stationnement privé</span></label>
+<label class="consent"><input type="checkbox" name="exterieur"><span>Jardin, terrasse ou balcon</span></label></fieldset>
 </div></div></div>
 <div data-only="terrain" hidden><div class="field"><label for="est-constructible">Le terrain est-il constructible ?</label><select id="est-constructible" name="constructible"><option value="">Je ne sais pas</option><option>Oui</option><option>Non</option></select></div></div>
 {nav()}</div>
 
-<div class="est-step" data-step="projet"><h2>Quand souhaitez-vous vendre ?</h2>
-<div class="choices">{choice('delai', 'Dès que possible', 'Dès que possible', '')}{choice('delai', 'Dans les 6 mois', 'Dans les 6 mois', '')}{choice('delai', 'Dans plus de 6 mois', 'Dans plus de 6 mois', '')}{choice('delai', 'Je me renseigne', 'Je me renseigne', '', 'pas de projet précis')}</div>
+<div class="est-step" data-step="projet" role="group" aria-labelledby="est-h-projet">{h2('projet', 'Quand souhaitez-vous vendre ?')}
+<div class="choices" role="radiogroup" aria-labelledby="est-h-projet" aria-required="true">{choice('delai', 'Dès que possible', 'Dès que possible', '')}{choice('delai', 'Dans les 6 mois', 'Dans les 6 mois', '')}{choice('delai', 'Dans plus de 6 mois', 'Dans plus de 6 mois', '')}{choice('delai', 'Je me renseigne', 'Je me renseigne', '', 'pas de projet précis')}</div>
 <div class="field"><label for="est-proprietaire">Vous êtes…</label><select id="est-proprietaire" name="proprietaire"><option>Propriétaire du bien</option><option>Héritier ou membre de la famille</option><option>Futur acquéreur</option><option>Autre</option></select></div>
 {nav()}</div>
 
-<div class="est-step" data-step="contact"><h2>Votre estimation est prête</h2>
-<div class="locked"><b>000 000 € – 000 000 €</b><span>Indiquez où vous l’envoyer pour l’afficher</span></div>
+<div class="est-step" data-step="contact" role="group" aria-labelledby="est-h-contact">{h2('contact', 'Votre estimation est prête')}
+<div class="locked"><b aria-hidden="true">000 000 € – 000 000 €</b><span>Indiquez où vous l’envoyer pour l’afficher</span></div>
 <div class="form">
-<div class="row"><div class="field"><label for="est-prenom">Prénom</label><input id="est-prenom" name="prenom" autocomplete="given-name"></div><div class="field"><label for="est-nom">Nom</label><input id="est-nom" name="nom" autocomplete="family-name"></div></div>
-<div class="row"><div class="field"><label for="est-tel">Téléphone</label><input id="est-tel" name="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></div><div class="field"><label for="est-email">E-mail</label><input id="est-email" name="email" type="email" autocomplete="email"></div></div>
-<label class="consent"><input type="checkbox" name="consent"><span>J’accepte que {NOM} utilise ces informations, ainsi que la provenance de ma visite (page et lien d’arrivée), pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank">Politique de confidentialité</a>.</span></label>
+<div class="row"><div class="field"><label for="est-prenom">Prénom {req}</label><input id="est-prenom" name="prenom" autocomplete="given-name" required aria-required="true" enterkeyhint="next"></div><div class="field"><label for="est-nom">Nom {req}</label><input id="est-nom" name="nom" autocomplete="family-name" required aria-required="true" enterkeyhint="next"></div></div>
+<div class="row"><div class="field"><label for="est-tel">Téléphone {req}</label><input id="est-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" required aria-required="true" placeholder="06 12 34 56 78" enterkeyhint="next"></div><div class="field"><label for="est-email">E-mail {req}</label><input id="est-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-required="true" placeholder="vous@exemple.fr" enterkeyhint="done"></div></div>
+<div class="field field-check"><label class="consent"><input type="checkbox" name="consent" id="est-consent" required aria-required="true"><span>J’accepte que {NOM} utilise ces informations, ainsi que la provenance de ma visite (page et lien d’arrivée), pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank" rel="noopener">Politique de confidentialité<span class="sr-only"> (nouvel onglet)</span></a>. {req}</span></label></div>
 </div>
 {nav(label="Afficher mon estimation")}</div>
 
-<div class="est-step result" data-step="resultat"><p class="kicker result-hello">Votre première estimation</p>
-<div class="result-body"></div>
+<div class="est-step result" data-step="resultat" role="group" aria-labelledby="est-h-resultat"><h2 class="kicker result-hello" id="est-h-resultat" tabindex="-1">Votre première estimation</h2>
+<div class="result-body" aria-live="polite"></div>
+<div class="send-status" role="status"></div>
 <div class="result-actions">
 <h3>Affinez-la gratuitement avec une visite</h3>
 <div class="field"><label for="est-creneau">Quand puis-je vous appeler ?</label><select id="est-creneau" name="creneau"><option value="">Peu importe</option><option>En matinée</option><option>Entre midi et deux</option><option>En fin d’après-midi</option><option>En soirée</option></select></div>
-<button class="btn btn-cta btn-block" type="button" id="est-rdv">Être rappelé par {NOM} <span class="arrow">→</span></button>
+<p class="form-err" role="alert"></p>
+<button class="btn btn-cta btn-block" type="button" id="est-rdv">Être rappelé par {NOM} <span class="arrow" aria-hidden="true">→</span></button>
 <a class="btn btn-ghost btn-block" href="{TEL_HREF}">Appeler maintenant : {TEL}</a>
 </div></div>
 
