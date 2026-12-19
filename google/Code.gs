@@ -272,11 +272,28 @@ function lancerRelances(mode) {
   }
 }
 
-/* Du lundi au vendredi, entre 9 h et 10 h à Paris. */
+/* Du lundi au vendredi, hors jours fériés, entre 9 h et 10 h à Paris.
+ * Une relance due un jour férié part le jour ouvré suivant (fenêtres RELANCE_1 et RELANCE_2). */
 function dansLaPlage(date) {
   var jour = Number(Utilities.formatDate(date, FUSEAU, 'u'));   // 1 = lundi … 7 = dimanche
   var heure = Number(Utilities.formatDate(date, FUSEAU, 'H'));
-  return jour >= 1 && jour <= 5 && heure === HEURE_RELANCE;
+  return jour >= 1 && jour <= 5 && heure === HEURE_RELANCE && !estFerie(jourParis(date));
+}
+
+/* Jours fériés français (AAAA-MM-JJ), plus le Vendredi saint et le 26 décembre, fériés en Moselle (secteur couvert). */
+var FERIES_MOSELLE = true;
+function estFerie(jour) { return joursFeries(Number(jour.slice(0, 4))).indexOf(jour) >= 0; }
+function joursFeries(annee) {
+  // Dimanche de Pâques (algorithme de Meeus / Jones / Butcher).
+  var a = annee % 19, b = Math.floor(annee / 100), c = annee % 100, d = Math.floor(b / 4), e = b % 4;
+  var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  var paques = Date.UTC(annee, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  var decale = function (n) { return new Date(paques + n * 86400000).toISOString().slice(0, 10); };
+  var fixes = ['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25'].concat(FERIES_MOSELLE ? ['12-26'] : []);
+  return fixes.map(function (j) { return annee + '-' + j; })
+    .concat([decale(1), decale(39), decale(50)])            // lundi de Pâques, Ascension, lundi de Pentecôte
+    .concat(FERIES_MOSELLE ? [decale(-2)] : []);           // Vendredi saint
 }
 
 /*
