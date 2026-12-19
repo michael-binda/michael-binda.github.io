@@ -32,6 +32,16 @@ Rien à faire : un nouveau bien sur votre page WeInvest apparaît sur le site da
 Pour voir le site sur votre ordinateur : `python3 scripts/sync.py`, puis `python3 scripts/build.py`,
 puis `python3 -m http.server 4173 --directory dist` et ouvrez http://localhost:4173.
 
+## Référencement et partage LinkedIn
+
+- Chaque page a son titre, sa description, ses balises Open Graph (aperçu LinkedIn, Facebook, WhatsApp) et ses données
+  structurées schema.org (RealEstateAgent, fil d'Ariane, annonces, FAQ). `sitemap.xml` et `robots.txt` sont produits par `scripts/build.py`.
+- L'image d'aperçu par défaut est `src/assets/partage-site.jpg` (1200 × 630). Pour la régénérer après un changement de
+  téléphone ou de photo : `python3 scripts/visuel_partage.py .` (nécessite Pillow).
+- Ajoutez vos profils publics (LinkedIn, Facebook, fiche Google…) dans `config.json`, ligne `profils`, par exemple
+  `"profils": ["https://www.linkedin.com/in/votre-profil"]` : Google relie alors ces profils au site.
+- Pour vérifier l'aperçu d'une page sur LinkedIn : https://www.linkedin.com/post-inspector/
+
 ## Régler l'estimation
 
 Les coefficients (état, DPE, garage, extérieur, largeur de la fourchette) sont en tête de `src/assets/estimation.js`.
