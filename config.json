@@ -14,7 +14,7 @@
   "photo": "https://cdn.weinvest.fr/catalog/advisors/c76738d5-0448-4d6d-a223-caa96ad7b004/avatarUrl-e4a30006.jpg",
   "bareme_url": "https://files.netty.immo/file/company39193zxy/42712/fJ3Vs/20260301_wif_bareme_d_honaires.pdf",
   "opinion_system_id": "23433",
-  "profils": [],
+  "profils": ["https://www.linkedin.com/in/michael-binda-09abb6131/"],
   "communes": [
     "Longwy",
     "Gorcy",
