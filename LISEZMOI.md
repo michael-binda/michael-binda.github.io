@@ -41,7 +41,7 @@ Ce sont des hypothèses de départ : ajustez-les selon votre connaissance du ter
 
 Le script `google/Code.gs` relance par e-mail les demandes d'estimation (et de vente ou de rappel) restées sans suite :
 une première fois 3 jours après la demande, une dernière fois 10 jours après. Les mails partent du lundi au vendredi,
-entre 9 h et 10 h (heure de Paris), jamais le week-end.
+entre 9 h et 10 h (heure de Paris), jamais le week-end ni un jour férié (une relance due ce jour-là part le jour ouvré suivant).
 
 Une personne n'est **pas** relancée si :
 
