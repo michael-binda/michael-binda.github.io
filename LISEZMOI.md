@@ -37,6 +37,40 @@ puis `python3 -m http.server 4173 --directory dist` et ouvrez http://localhost:4
 Les coefficients (état, DPE, garage, extérieur, largeur de la fourchette) sont en tête de `src/assets/estimation.js`.
 Ce sont des hypothèses de départ : ajustez-les selon votre connaissance du terrain.
 
+## Mesure des conversions (formulaire d'estimation et autres demandes)
+
+Le site mesure les demandes **sans aucun traceur** : pas de cookie, pas de pixel Facebook, pas de Google Analytics.
+Chaque demande envoyée arrive simplement dans la feuille « Leads » avec sa provenance. Aucun bandeau cookies n'est nécessaire.
+
+**L'événement de conversion**, c'est l'envoi du formulaire : une ligne `estimation` quand la personne obtient sa fourchette,
+puis une ligne `rendez-vous` si elle demande à être rappelée. Les autres formulaires (contact, visite, vente) suivent le même principe.
+
+Colonnes ajoutées en fin de ligne dans « Leads » (créées automatiquement à la première demande après la mise à jour du script) :
+
+| Colonne | Contenu | Exemple |
+|---|---|---|
+| `page` | Page d'où le formulaire a été envoyé | `/estimation/` |
+| `page_entree` | Première page vue pendant la visite | `/estimation-immobiliere-gorcy/` |
+| `source` | D'où vient la personne : `?src=` ou `utm_source` du lien, sinon déduit (`fbclid` → facebook, `gclid` → google-ads, site précédent), sinon `direct` | `facebook` |
+| `support` | `utm_medium` du lien | `paid` |
+| `campagne` | `utm_campaign` du lien | `estimation-decembre` |
+| `referent` | Nom de domaine du site précédent (jamais l'adresse complète) | `m.facebook.com` |
+
+**Pour bien distinguer vos publicités**, ajoutez des paramètres à vos liens, par exemple :
+`https://michaelbinda-immobilier.fr/estimation/?utm_source=facebook&utm_medium=paid&utm_campaign=estimation-decembre`
+(sur un flyer ou un QR code : `?src=flyer-gorcy`).
+
+**Tableau de bord** : dans Apps Script, lancez `rapportConversions` (ou ajoutez un déclencheur hebdomadaire).
+L'onglet « Conversions » affiche le nombre d'estimations et de rappels demandés par source et campagne (30 derniers jours et total),
+et les pages d'entrée qui amènent des estimations.
+
+**RGPD.** La provenance reste dans l'onglet du navigateur (stockage de session, effacé à sa fermeture). Elle n'est envoyée
+qu'avec une demande que la personne choisit d'envoyer, après avoir coché la case de consentement, dont le texte le mentionne.
+La politique de confidentialité l'explique. Pour une mesure de toute l'audience (visites sans demande) ou un pixel Facebook,
+il faudrait un bandeau de consentement : le site émet l'événement `lead:envoye` dans la page pour qu'un tel outil puisse s'y brancher plus tard, uniquement après accord.
+
+**Après la mise à jour**, recollez `google/Code.gs` dans Apps Script puis *Déployer > Gérer les déploiements > Modifier > Nouvelle version* (l'adresse ne change pas).
+
 ## Relances automatiques des demandes d'estimation
 
 Le script `google/Code.gs` relance par e-mail les demandes d'estimation (et de vente ou de rappel) restées sans suite :

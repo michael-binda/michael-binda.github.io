@@ -558,7 +558,7 @@ def estimation():
 <div class="form">
 <div class="row"><div class="field"><label>Prénom</label><input name="prenom" autocomplete="given-name"></div><div class="field"><label>Nom</label><input name="nom" autocomplete="family-name"></div></div>
 <div class="row"><div class="field"><label>Téléphone</label><input name="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></div><div class="field"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div></div>
-<label class="consent"><input type="checkbox" name="consent"><span>J’accepte que {NOM} utilise ces informations pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank">Politique de confidentialité</a>.</span></label>
+<label class="consent"><input type="checkbox" name="consent"><span>J’accepte que {NOM} utilise ces informations, ainsi que la provenance de ma visite (page et lien d’arrivée), pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank">Politique de confidentialité</a>.</span></label>
 </div>
 {nav(label="Afficher mon estimation")}</div>
 
@@ -740,7 +740,9 @@ Elles sont enregistrées dans un tableur Google (Google Ireland Ltd) et transmis
 <h2>Combien de temps ?</h2><p>Trois ans au maximum après notre dernier échange, puis elles sont supprimées.</p>
 <h2>Vos droits</h2><p>Vous pouvez à tout moment accéder à vos données, les faire rectifier ou supprimer, retirer votre consentement ou vous opposer à leur utilisation, en m’écrivant à {C['email']}.
 Vous pouvez aussi vous inscrire sur la liste d’opposition au démarchage téléphonique Bloctel (bloctel.gouv.fr) et saisir la CNIL (cnil.fr).</p>
-<h2>Cookies</h2><p>Ce site n’utilise aucun cookie publicitaire ni outil de mesure d’audience. Aucun bandeau de consentement n’est donc nécessaire.
+<h2>Provenance de votre demande</h2><p>Quand vous envoyez un formulaire, je reçois aussi la page depuis laquelle vous l’avez envoyé, la première page vue pendant votre visite et la façon dont vous êtes arrivé sur le site (par exemple une publicité Facebook, une recherche Google ou un flyer, et le nom du site précédent le cas échéant).
+Cela me permet de savoir quelles annonces et quelles pages amènent des demandes. Ces informations sont conservées dans votre navigateur le temps de la visite (stockage de session, effacé à la fermeture de l’onglet), ne sont jamais transmises à un tiers et ne me parviennent qu’avec la demande que vous choisissez d’envoyer.</p>
+<h2>Cookies</h2><p>Ce site n’utilise aucun cookie, ni publicitaire ni de mesure d’audience, et aucun pixel de réseau social. Aucun bandeau de consentement n’est donc nécessaire.
 La recherche d’adresse du formulaire d’estimation interroge le service public de géocodage (data.geopf.fr), et le badge d’avis est fourni par Opinion System.</p>
 </div></section>"""
     page("/confidentialite/", f"Politique de confidentialité — {NOM}", f"Comment {NOM} utilise et protège les données recueillies sur ce site.", body, priority="0.2")
