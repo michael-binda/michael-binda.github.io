@@ -30,8 +30,8 @@ PAGES = []  # (chemin, priorité) pour le sitemap
 PHOTO = B + "/assets/michael-web.jpg"      # portrait allégé pour le site (michael.jpg reste la source HD des visuels)
 PHOTO_PETIT = B + "/assets/michael-petit.jpg"
 PHOTO_ABS = SITE + B + "/assets/michael.jpg"
-OG_DEFAULT = SITE + B + "/assets/partage-estimation.jpg"   # 1200 x 630, format attendu par Facebook
-OG_DEFAULT_ALT = f"{C['nom']}, conseiller immobilier We Invest à {C['ville']} : estimation gratuite de votre bien"
+OG_DEFAULT = SITE + B + "/assets/partage-site.jpg"   # 1200 x 630 (LinkedIn, Facebook), généré par scripts/visuel_partage.py
+OG_DEFAULT_ALT = f"{C['nom']}, conseiller immobilier We Invest à {C['ville']}"
 LOGO_ABS = SITE + B + "/assets/logo-weinvest.png"
 GEO = {"lat": 49.5197, "lon": 5.7608}   # centre de Longwy, zone d'intervention
 
@@ -83,6 +83,14 @@ def nb(n):
 def img(url, w):
     if "cdn.weinvest.fr/" in url and "/cdn-cgi/" not in url:
         return url.replace("cdn.weinvest.fr/", f"cdn.weinvest.fr/cdn-cgi/image/width={w},format=auto,quality=80/")
+    return url
+
+
+def og_photo(url):
+    """Photo d'annonce recadrée en 1200 × 630 et forcée en JPEG : les robots de LinkedIn et Facebook
+    ne lisent pas toujours le WebP/AVIF que renvoie format=auto."""
+    if "cdn.weinvest.fr/" in url and "/cdn-cgi/" not in url:
+        return url.replace("cdn.weinvest.fr/", "cdn.weinvest.fr/cdn-cgi/image/width=1200,height=630,fit=cover,format=jpeg,quality=82/")
     return url
 
 
@@ -183,11 +191,13 @@ NAV = [("/biens/", "Biens à vendre"), ("/vendus/", "Biens vendus"), ("/vendre/"
 
 
 def page(path, title, description, body, active="", jsonld=None, scripts="", priority="0.6", noindex=False, og_image=None,
-         og_alt=None, og_type="website", lastmod=None, preload_img=None):
+         og_alt=None, og_type="website", lastmod=None, preload_img=None, images=None):
     canonical = SITE + B + path
     act = ' class="active" aria-current="page"'
     if og_image:
         og_meta = f'<meta property="og:image" content="{e(og_image)}"><meta property="og:image:alt" content="{e(og_alt or title)}">'
+        if "height=630" in og_image or og_image.endswith("partage-estimation.jpg"):
+            og_meta += '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
     else:
         og_meta = (f'<meta property="og:image" content="{e(OG_DEFAULT)}"><meta property="og:image:width" content="1200">'
                    f'<meta property="og:image:height" content="630"><meta property="og:image:alt" content="{e(OG_DEFAULT_ALT)}">')
@@ -257,7 +267,7 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(out, encoding="utf-8")
     if not noindex:
-        PAGES.append((path, priority, lastmod))
+        PAGES.append((path, priority, lastmod, images or []))
 
 
 # --------------------------------------------------------------------------- pages
@@ -274,7 +284,7 @@ AGENT_LD = {
     "founder": {"@type": "Person", "name": NOM, "jobTitle": "Conseiller immobilier", "image": PHOTO_ABS},
     "areaServed": [{"@type": "City", "name": n} for n, _, _ in COMMUNES],
     "parentOrganization": {"@type": "Organization", "name": "We Invest France", "url": "https://weinvest.fr"},
-    "sameAs": [C["weinvest_url"]],
+    "sameAs": [C["weinvest_url"]] + C.get("profils", []),
 }
 WEBSITE_LD = {"@context": "https://schema.org", "@type": "WebSite", "@id": SITE + B + "/#site", "url": SITE + B + "/",
               "name": f"{NOM} – Conseiller immobilier à {VILLE}", "inLanguage": "fr-FR", "publisher": {"@id": SITE + B + "/#agent"}}
@@ -539,8 +549,8 @@ def bien_detail(b):
         title += f" | {NOM}"
     page("/biens/" + b["slug"] + "/", title, desc, body,
          active="/biens/", jsonld=[ld, breadcrumb(("Accueil", "/"), ("Biens à vendre", "/biens/"), (b["titre"], "/biens/" + b["slug"] + "/"))],
-         priority="0.8", og_image=img(photos[0], 1200) if photos else None, og_alt=b["titre"],
-         lastmod=b.get("date_publication"), preload_img=img(photos[0], 1200) if photos else None)
+         priority="0.8", og_image=og_photo(photos[0]) if photos else None, og_alt=b["titre"],
+         lastmod=b.get("date_publication"), images=photos[:10], preload_img=img(photos[0], 1200) if photos else None)
 
 
 def vendus():
@@ -641,7 +651,8 @@ def estimation():
     scripts = f'<script>window.PRIX={json.dumps(prix_js, ensure_ascii=False)};</script><script src="{u("/assets/estimation.js")}?v={VERSION}" defer></script>'
     page("/estimation/", f"Estimation immobilière gratuite à {VILLE} | {NOM}",
          short(f"Estimez gratuitement votre maison ou appartement à {VILLE} et environs : une fourchette fondée sur les ventes réelles de votre commune, en 2 minutes."),
-         body, scripts=scripts, priority="0.95", jsonld=[breadcrumb(("Accueil", "/"), ("Estimer mon bien", "/estimation/"))])
+         body, scripts=scripts, priority="0.95", jsonld=[breadcrumb(("Accueil", "/"), ("Estimer mon bien", "/estimation/"))],
+         og_image=SITE + B + "/assets/partage-estimation.jpg", og_alt=f"Estimation gratuite de votre bien à {VILLE}")
 
 
 def vendre():
@@ -812,8 +823,11 @@ def extras():
          f'<p><a class="btn btn-cta" href="{u("/biens/")}">Voir les biens à vendre</a></p></div></section>', noindex=True)
     def lm(d):
         return f"<lastmod>{d[:10]}</lastmod>" if d else ""
-    urls = "".join(f"<url><loc>{e(SITE + B + p)}</loc>{lm(d)}<priority>{pr}</priority></url>" for p, pr, d in PAGES)
-    (DIST / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>', encoding="utf-8")
+    def ims(lst):  # photos des annonces, pour Google Images
+        return "".join(f"<image:image><image:loc>{e(i)}</image:loc></image:image>" for i in lst)
+    urls = "\n".join(f"<url><loc>{e(SITE + B + p)}</loc>{lm(d)}<priority>{pr}</priority>{ims(im)}</url>" for p, pr, d, im in PAGES)
+    (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+                                      f'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n{urls}\n</urlset>\n', encoding="utf-8")
     # Fichier de validation Google Search Console (ne pas supprimer)
     (DIST / "google1a13c38b62c0cc23.html").write_text("google-site-verification: google1a13c38b62c0cc23.html", encoding="utf-8")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE + B}/sitemap.xml\n", encoding="utf-8")
