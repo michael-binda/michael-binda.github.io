@@ -26,6 +26,7 @@
     return fetch(SITE.leadEndpoint, {
       method: 'POST',
       mode: 'no-cors',
+      keepalive: true, // la demande part même si la personne quitte la page aussitôt
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(data)
     });

@@ -235,7 +235,7 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
   Les prix affichés s’entendent honoraires inclus. Annonces mises à jour le {maj}.</p>
 </div></footer>
 <div class="mobile-bar"><a class="btn btn-dark" href="{TEL_HREF}">Appeler</a><a class="btn btn-cta" href="{u('/estimation/')}">Estimer mon bien</a></div>
-<script>window.SITE={json.dumps({"base": B, "leadEndpoint": C["lead_endpoint"]})};</script>
+<script>window.SITE={json.dumps({"base": B, "leadEndpoint": C["lead_endpoint"], "tel": TEL}, ensure_ascii=False)};</script>
 <script src="{u('/assets/app.js')}?v={VERSION}" defer></script>
 {scripts}
 </body>
@@ -507,66 +507,67 @@ def estimation():
     def choice(name, value, label, icon="", small=""):
         svg = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" '
                'stroke-linejoin="round" aria-hidden="true">' + ICONS[icon] + '</svg>') if icon else ""
-        return (f'<label class="choice"><input type="radio" name="{name}" value="{value}"><span>'
+        err = "projet" if name == "delai" else name  # id du message d'erreur de l'étape
+        return (f'<label class="choice"><input type="radio" name="{name}" value="{value}" aria-describedby="err-{err}"><span>'
                 f'{svg}{label}{f"<small>{small}</small>" if small else ""}</span></label>')
 
-    def nav(first=False, label="Continuer"):
+    def nav(step, first=False, label="Continuer"):
         back = "" if first else '<button class="est-back" type="button" data-back>← Retour</button>'
-        return f'<p class="form-err"></p><div class="est-nav">{back or "<span></span>"}<button class="btn btn-cta" type="button" data-next>{label} <span class="arrow">→</span></button></div>'
+        return f'<p class="form-err" id="err-{step}" role="alert" aria-live="assertive"></p><div class="est-nav">{back or "<span></span>"}<button class="btn btn-cta" type="button" data-next>{label} <span class="arrow">→</span></button></div>'
 
     body = f"""<section class="page-hero"><div class="wrap center"><p class="kicker">Estimation gratuite</p>
 <h1 style="margin-inline:auto">Combien vaut votre bien ?</h1>
 <p class="lead">Six questions, deux minutes. Une fourchette fondée sur les ventes réelles de votre commune.</p></div></section>
 <section class="section" style="padding-top:0"><div class="wrap"><div class="est-shell panel" id="estimation">
-<div class="progress"><i></i></div><div class="progress-label"><span class="progress-n">Étape 1 sur 6</span><span>Gratuit · sans engagement</span></div>
+<div class="progress" aria-hidden="true"><i></i></div><div class="progress-label"><span class="progress-n" aria-live="polite">Étape 1 sur 6</span><span>Gratuit · sans engagement</span></div>
 
-<div class="est-step active" data-step="adresse"><h2>Où se situe votre bien ?</h2>
+<div class="est-step active" data-step="adresse"><h2 id="q-adresse" tabindex="-1">Où se situe votre bien ?</h2>
 <p class="muted">L’adresse sert uniquement à retrouver les ventes comparables autour de chez vous.</p>
-<div class="field ac"><label for="est-adresse">Adresse du bien</label><input id="est-adresse" placeholder="Ex. 12 rue de Metz, Longwy" autocomplete="off"><div class="ac-list"></div></div>
-{nav(first=True)}</div>
+<div class="field ac"><label for="est-adresse">Adresse du bien</label><input id="est-adresse" placeholder="Ex. 12 rue de Metz, Longwy" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="est-adresse-list" aria-describedby="err-adresse"><div class="ac-list" id="est-adresse-list" role="listbox" aria-label="Adresses proposées"></div></div>
+{nav('adresse', first=True)}</div>
 
-<div class="est-step" data-step="type"><h2>Quel type de bien ?</h2>
-<div class="choices c4">{choice('type', 'maison', 'Maison', 'home')}{choice('type', 'appartement', 'Appartement', 'building')}{choice('type', 'terrain', 'Terrain', 'land')}{choice('type', 'autre', 'Autre', 'store', 'immeuble, local…')}</div>
-{nav()}</div>
+<div class="est-step" data-step="type"><h2 id="q-type" tabindex="-1">Quel type de bien ?</h2>
+<div class="choices c4" role="radiogroup" aria-labelledby="q-type">{choice('type', 'maison', 'Maison', 'home')}{choice('type', 'appartement', 'Appartement', 'building')}{choice('type', 'terrain', 'Terrain', 'land')}{choice('type', 'autre', 'Autre', 'store', 'immeuble, local…')}</div>
+{nav('type')}</div>
 
-<div class="est-step" data-step="surface"><h2>Quelle est sa surface ?</h2>
+<div class="est-step" data-step="surface"><h2 id="q-surface" tabindex="-1">Quelle est sa surface ?</h2>
 <div class="form"><div class="row">
-<div class="field" data-only="maison appartement autre"><label>Surface habitable (m²)</label><input name="surface" type="number" inputmode="decimal" min="9" max="1500" placeholder="Ex. 95"></div>
-<div class="field" data-only="maison appartement autre"><label>Nombre de pièces</label><select name="pieces"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 ou plus</option></select></div>
-</div><div class="field" data-only="maison terrain"><label>Surface du terrain (m²)</label><input name="terrain" type="number" inputmode="decimal" min="0" placeholder="Ex. 450"></div></div>
-{nav()}</div>
+<div class="field" data-only="maison appartement autre"><label for="est-surface">Surface habitable (m²)</label><input id="est-surface" name="surface" type="text" inputmode="decimal" placeholder="Ex. 95" aria-describedby="err-surface"></div>
+<div class="field" data-only="maison appartement autre"><label for="est-pieces">Nombre de pièces</label><select id="est-pieces" name="pieces"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7 ou plus</option></select></div>
+</div><div class="field" data-only="maison terrain"><label for="est-terrain">Surface du terrain (m²)</label><input id="est-terrain" name="terrain" type="text" inputmode="decimal" placeholder="Ex. 450" aria-describedby="err-surface"></div></div>
+{nav('surface')}</div>
 
-<div class="est-step" data-step="etat"><h2>Dans quel état est-il ?</h2>
+<div class="est-step" data-step="etat"><h2 id="q-etat" tabindex="-1">Dans quel état est-il ?</h2>
 <div data-only="maison appartement autre">
-<div class="choices">{choice('etat', 'renover', 'À rénover', '', 'gros travaux à prévoir')}{choice('etat', 'rafraichir', 'À rafraîchir', '', 'peintures, sols, décoration')}{choice('etat', 'bon', 'Bon état', '', 'habitable sans travaux')}{choice('etat', 'neuf', 'Refait à neuf ou récent', '', 'rénové il y a moins de 5 ans')}</div>
+<div class="choices" role="radiogroup" aria-labelledby="q-etat">{choice('etat', 'renover', 'À rénover', '', 'gros travaux à prévoir')}{choice('etat', 'rafraichir', 'À rafraîchir', '', 'peintures, sols, décoration')}{choice('etat', 'bon', 'Bon état', '', 'habitable sans travaux')}{choice('etat', 'neuf', 'Refait à neuf ou récent', '', 'rénové il y a moins de 5 ans')}</div>
 <div class="form"><div class="row">
-<div class="field"><label>Classe énergie (DPE)</label><select name="dpe"><option value="inconnu">Je ne sais pas</option><option value="ab">A ou B</option><option value="cd">C ou D</option><option value="e">E</option><option value="fg">F ou G</option></select></div>
-<div class="field"><label>Les atouts</label>
+<div class="field"><label for="est-dpe">Classe énergie (DPE)</label><select id="est-dpe" name="dpe"><option value="inconnu">Je ne sais pas</option><option value="ab">A ou B</option><option value="cd">C ou D</option><option value="e">E</option><option value="fg">F ou G</option></select></div>
+<div class="field" role="group" aria-labelledby="est-atouts"><p class="label" id="est-atouts">Les atouts</p>
 <label class="consent" style="font-size:.95rem;margin-bottom:6px"><input type="checkbox" name="garage"><span>Garage ou stationnement privé</span></label>
 <label class="consent" style="font-size:.95rem"><input type="checkbox" name="exterieur"><span>Jardin, terrasse ou balcon</span></label></div>
 </div></div></div>
-<div data-only="terrain" hidden><div class="field"><label>Le terrain est-il constructible ?</label><select name="constructible"><option value="">Je ne sais pas</option><option>Oui</option><option>Non</option></select></div></div>
-{nav()}</div>
+<div data-only="terrain" hidden><div class="field"><label for="est-constructible">Le terrain est-il constructible ?</label><select id="est-constructible" name="constructible"><option value="">Je ne sais pas</option><option>Oui</option><option>Non</option></select></div></div>
+{nav('etat')}</div>
 
-<div class="est-step" data-step="projet"><h2>Quand souhaitez-vous vendre ?</h2>
-<div class="choices">{choice('delai', 'Dès que possible', 'Dès que possible', '')}{choice('delai', 'Dans les 6 mois', 'Dans les 6 mois', '')}{choice('delai', 'Dans plus de 6 mois', 'Dans plus de 6 mois', '')}{choice('delai', 'Je me renseigne', 'Je me renseigne', '', 'pas de projet précis')}</div>
-<div class="field"><label>Vous êtes…</label><select name="proprietaire"><option>Propriétaire du bien</option><option>Héritier ou membre de la famille</option><option>Futur acquéreur</option><option>Autre</option></select></div>
-{nav()}</div>
+<div class="est-step" data-step="projet"><h2 id="q-projet" tabindex="-1">Quand souhaitez-vous vendre ?</h2>
+<div class="choices" role="radiogroup" aria-labelledby="q-projet">{choice('delai', 'Dès que possible', 'Dès que possible', '')}{choice('delai', 'Dans les 6 mois', 'Dans les 6 mois', '')}{choice('delai', 'Dans plus de 6 mois', 'Dans plus de 6 mois', '')}{choice('delai', 'Je me renseigne', 'Je me renseigne', '', 'pas de projet précis')}</div>
+<div class="field"><label for="est-proprietaire">Vous êtes…</label><select id="est-proprietaire" name="proprietaire"><option>Propriétaire du bien</option><option>Héritier ou membre de la famille</option><option>Futur acquéreur</option><option>Autre</option></select></div>
+{nav('projet')}</div>
 
-<div class="est-step" data-step="contact"><h2>Votre estimation est prête</h2>
-<div class="locked"><b>000 000 € – 000 000 €</b><span>Indiquez où vous l’envoyer pour l’afficher</span></div>
+<div class="est-step" data-step="contact"><h2 id="q-contact" tabindex="-1">Votre estimation est prête</h2>
+<div class="locked" aria-hidden="true"><b>000 000 € – 000 000 €</b><span>Indiquez où vous l’envoyer pour l’afficher</span></div>
 <div class="form">
-<div class="row"><div class="field"><label>Prénom</label><input name="prenom" autocomplete="given-name"></div><div class="field"><label>Nom</label><input name="nom" autocomplete="family-name"></div></div>
-<div class="row"><div class="field"><label>Téléphone</label><input name="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78"></div><div class="field"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div></div>
-<label class="consent"><input type="checkbox" name="consent"><span>J’accepte que {NOM} utilise ces informations pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank">Politique de confidentialité</a>.</span></label>
+<div class="row"><div class="field"><label for="est-prenom">Prénom</label><input id="est-prenom" name="prenom" autocomplete="given-name" aria-describedby="err-contact"></div><div class="field"><label for="est-nom">Nom</label><input id="est-nom" name="nom" autocomplete="family-name" aria-describedby="err-contact"></div></div>
+<div class="row"><div class="field"><label for="est-tel">Téléphone</label><input id="est-tel" name="tel" type="tel" autocomplete="tel" placeholder="06 12 34 56 78" aria-describedby="err-contact"></div><div class="field"><label for="est-email">E-mail</label><input id="est-email" name="email" type="email" autocomplete="email" aria-describedby="err-contact"></div></div>
+<label class="consent"><input type="checkbox" name="consent" aria-describedby="err-contact"><span>J’accepte que {NOM} utilise ces informations pour m’envoyer mon estimation et me recontacter à ce sujet. Aucune revente de données. <a href="{u('/confidentialite/')}" target="_blank" rel="noopener">Politique de confidentialité<span class="sr-only"> (nouvel onglet)</span></a>.</span></label>
 </div>
-{nav(label="Afficher mon estimation")}</div>
+{nav('contact', label="Afficher mon estimation")}</div>
 
-<div class="est-step result" data-step="resultat"><p class="kicker result-hello">Votre première estimation</p>
-<div class="result-body"></div>
+<div class="est-step result" data-step="resultat"><p class="kicker result-hello" id="q-resultat" tabindex="-1">Votre première estimation</p>
+<div class="result-body" aria-live="polite"></div>
 <div class="result-actions">
 <h3>Affinez-la gratuitement avec une visite</h3>
-<div class="field"><label>Quand puis-je vous appeler ?</label><select name="creneau"><option value="">Peu importe</option><option>En matinée</option><option>Entre midi et deux</option><option>En fin d’après-midi</option><option>En soirée</option></select></div>
+<div class="field"><label for="est-creneau">Quand puis-je vous appeler ?</label><select id="est-creneau" name="creneau"><option value="">Peu importe</option><option>En matinée</option><option>Entre midi et deux</option><option>En fin d’après-midi</option><option>En soirée</option></select></div>
 <button class="btn btn-cta btn-block" type="button" id="est-rdv">Être rappelé par {NOM} <span class="arrow">→</span></button>
 <a class="btn btn-ghost btn-block" href="{TEL_HREF}">Appeler maintenant : {TEL}</a>
 </div></div>
