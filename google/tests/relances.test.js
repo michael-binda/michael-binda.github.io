@@ -201,23 +201,32 @@ test('colonne manquante : relances suspendues et alerte', () => {
   assert.match(env.mails[0].subject, /suspendues/);
 });
 
-test('jours fériés : Pâques, Ascension, Pentecôte et fêtes fixes, Vendredi saint et 26/12 (Moselle)', () => {
+test('jours fériés : Pâques, Ascension, Pentecôte et fêtes fixes ; Vendredi saint et 26/12 travaillés (Meurthe-et-Moselle)', () => {
   const env = environnement({ maintenant: LUNDI_9H });
   const f27 = env.ctx.joursFeries(2027);
-  for (const j of ['2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-08', '2027-05-17',
-    '2027-07-14', '2027-08-15', '2027-11-01', '2027-11-11', '2027-12-25', '2027-12-26']) assert.ok(f27.includes(j), j);
+  for (const j of ['2027-01-01', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-08', '2027-05-17',
+    '2027-07-14', '2027-08-15', '2027-11-01', '2027-11-11', '2027-12-25']) assert.ok(f27.includes(j), j);
+  assert.ok(!f27.includes('2027-03-26'), 'Vendredi saint travaillé');
+  assert.ok(!f27.includes('2027-12-26'), '26 décembre travaillé');
   assert.ok(env.ctx.joursFeries(2026).includes('2026-04-06'));   // lundi de Pâques 2026
   assert.equal(env.ctx.estFerie('2026-12-21'), false);
 });
 
 test('rien un jour férié en semaine, même à 9 h', () => {
-  // Vendredi 25 décembre 2026, Vendredi saint 26 mars 2027, lundi de Pâques 29 mars 2027, Ascension 6 mai 2027.
-  for (const [maintenant, date] of [['2026-12-25T08:15:00Z', '2026-12-22T10:00:00Z'], ['2027-03-26T08:15:00Z', '2027-03-23T10:00:00Z'],
+  // Vendredi 25 décembre 2026, lundi de Pentecôte 17 mai 2027, lundi de Pâques 29 mars 2027, Ascension 6 mai 2027.
+  for (const [maintenant, date] of [['2026-12-25T08:15:00Z', '2026-12-22T10:00:00Z'], ['2027-05-17T07:15:00Z', '2027-05-14T10:00:00Z'],
     ['2027-03-29T07:15:00Z', '2027-03-26T10:00:00Z'], ['2027-05-06T07:15:00Z', '2027-05-03T10:00:00Z']]) {
     const env = environnement({ maintenant, lignes: [lead({ date })] });
     assert.deepEqual(Array.from(env.ctx.relances()), [], maintenant);
     assert.equal(env.mails.length, 0, maintenant);
   }
+});
+
+test('Vendredi saint et 26 décembre : les relances partent normalement', () => {
+  const env = environnement({ maintenant: '2027-03-26T08:15:00Z', lignes: [lead({ date: '2027-03-23T10:00:00Z' })] });
+  env.ctx.relances();
+  assert.equal(env.mails.filter((m) => m.to === 'julie@exemple.fr').length, 1);
+  assert.equal(environnement({ maintenant: LUNDI_9H }).ctx.estFerie('2028-12-26'), false);
 });
 
 test('relance due un jour férié : elle part le jour ouvré suivant', () => {
