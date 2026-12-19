@@ -179,12 +179,12 @@
     if (id === 'etat' && type !== 'terrain' && !val('etat')) groupMsg = 'Choisissez l’état général du bien.';
     if (id === 'projet' && !val('delai')) groupMsg = 'Choisissez l’échéance de votre projet.';
     if (id === 'contact') {
-      var tel = val('tel').replace(/[\s.\-()]/g, ''), mail = val('email').trim();
+      var tel = val('tel').replace(/[\s.\-()\/]/g, ''), mail = val('email').trim();
       test(field('prenom'), val('prenom').trim() ? '' : 'Indiquez votre prénom.');
       test(field('nom'), val('nom').trim() ? '' : 'Indiquez votre nom.');
       test(field('tel'), !tel ? 'Indiquez votre numéro de téléphone.'
-        : (/^(\+33|0033|0)[1-9]\d{8}$/.test(tel) || /^\+\d{9,14}$/.test(tel)) ? ''
-        : 'Ce numéro semble incomplet : 10 chiffres, par exemple 06 12 34 56 78.');
+        : (/^(\+33|0033|0)[1-9]\d{8}$/.test(tel) || /^(\+|00)[1-9]\d{7,13}$/.test(tel)) ? ''
+        : 'Ce numéro semble incomplet : 10 chiffres, par exemple 06 12 34 56 78 (ou +352… / +32… depuis l’étranger).');
       test(field('email'), !mail ? 'Indiquez votre adresse e-mail : c’est là que je vous envoie l’estimation.'
         : /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(mail) ? '' : 'Cette adresse e-mail semble incomplète, par exemple prenom@gmail.com.');
       test(field('consent'), checked('consent') ? '' : 'Cochez cette case pour recevoir votre estimation.');
