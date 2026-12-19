@@ -36,3 +36,27 @@ puis `python3 -m http.server 4173 --directory dist` et ouvrez http://localhost:4
 
 Les coefficients (état, DPE, garage, extérieur, largeur de la fourchette) sont en tête de `src/assets/estimation.js`.
 Ce sont des hypothèses de départ : ajustez-les selon votre connaissance du terrain.
+
+## Relances automatiques des demandes d'estimation
+
+Le script `google/Code.gs` relance par e-mail les demandes d'estimation (et de vente ou de rappel) restées sans suite :
+une première fois 3 jours après la demande, une dernière fois 10 jours après. Les mails partent du lundi au vendredi,
+entre 9 h et 10 h (heure de Paris), jamais le week-end.
+
+Une personne n'est **pas** relancée si :
+
+- le statut d'une de ses lignes dans l'onglet *Leads* est autre chose que vide, « Nouveau » ou « Injoignable »
+  (par exemple « RDV fixé », « Mandat », « Perdu ») : changez le statut après votre appel ;
+- elle vous a écrit par e-mail depuis sa demande (le script regarde votre boîte Gmail) ;
+- elle a cliqué sur le lien « Pour ne plus recevoir de relance » en bas du mail : son statut passe à « Désinscrit ».
+
+**Mise en place, après avoir collé la nouvelle version de `Code.gs`** :
+
+1. *Déployer > Gérer les déploiements > Modifier > Nouvelle version* (l'adresse ne change pas ; c'est nécessaire pour le lien de désinscription).
+2. Dans l'éditeur, choisissez la fonction `installerRelances` puis *Exécuter*, et acceptez les autorisations (Gmail en lecture est nouveau).
+   Elle remplace l'ancien déclencheur par un déclencheur quotidien à 9 h, heure de Paris.
+
+**Vérifier sans rien envoyer** : exécutez `apercuRelances`, puis ouvrez le *Journal d'exécution* : il liste les relances qui partiraient aujourd'hui.
+`essaiRelances` envoie ces mêmes relances à vous-même seulement. Aucune des deux n'écrit dans la feuille.
+
+**Tests automatiques** (sans Google, sur votre ordinateur) : `node --test google/tests/*.test.js`.
