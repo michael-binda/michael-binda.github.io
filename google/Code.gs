@@ -14,7 +14,9 @@ var SITE = 'https://michaelbinda-immobilier.fr';
 var COLONNES = ['date', 'type', 'prenom', 'nom', 'tel', 'email', 'adresse', 'ville', 'code_postal', 'bien',
   'surface', 'pieces', 'terrain', 'etat', 'dpe', 'garage', 'exterieur', 'constructible', 'delai', 'proprietaire',
   'estimation_basse', 'estimation_haute', 'creneau', 'commune', 'bien_url', 'message', 'consentement', 'page',
-  'statut', 'relance_1', 'relance_2'];
+  'statut', 'relance_1', 'relance_2',
+  // Suivi des conversions (ajoutées en fin de ligne pour ne pas décaler les colonnes existantes)
+  'source', 'support', 'campagne', 'page_entree', 'referent'];
 var TITRES = {
   'estimation': 'Estimation en ligne', 'rendez-vous': 'DEMANDE DE RAPPEL après estimation', 'visite': 'Demande de visite',
   'vente': 'Projet de vente', 'contact': 'Message de contact', 'estimation-commune': 'Demande d’estimation sur place'
@@ -27,6 +29,7 @@ function doPost(e) {
   var classeur = SpreadsheetApp.getActiveSpreadsheet();
   var feuille = classeur.getSheetByName('Leads') || classeur.insertSheet('Leads');
   if (feuille.getLastRow() === 0) { feuille.appendRow(COLONNES); feuille.setFrozenRows(1); }
+  else completerEntetes(feuille);
   var deja = demandesRecentes(feuille, d.email);
   feuille.appendRow(COLONNES.map(function (c) {
     var v = d[c] === undefined ? '' : String(d[c]);
@@ -160,6 +163,13 @@ function conseilPourMoi(d, deja) {
   return n.length ? '👉 ' + n.join('\n👉 ') : '👉 Demande standard.';
 }
 
+/* Ajoute dans la ligne d'en-tête les colonnes nouvelles (ex. source, campagne) sans toucher aux autres. */
+function completerEntetes(feuille) {
+  var largeur = Math.max(feuille.getLastColumn(), COLONNES.length);
+  var entetes = feuille.getRange(1, 1, 1, largeur).getValues()[0];
+  COLONNES.forEach(function (c, i) { if (!entetes[i]) feuille.getRange(1, i + 1).setValue(c); });
+}
+
 function demandesRecentes(feuille, email) {
   if (!email || feuille.getLastRow() < 2) return 0;
   var vals = feuille.getRange(2, 1, feuille.getLastRow() - 1, 6).getValues();
@@ -240,6 +250,51 @@ function texteRelance(n, r, col, plusieurs) {
 
 /* Essai depuis l'éditeur : montre les relances qui partiraient aujourd'hui, envoyées à vous-même uniquement. */
 function essaiRelances() { Logger.log(lancerRelances(true)); }
+
+/* ---------- Tableau des conversions ----------
+ * Onglet « Conversions » : nombre de demandes par source et par type, sur les 30 derniers jours et au total.
+ * À lancer depuis l'éditeur (Exécuter > rapportConversions), ou avec un déclencheur hebdomadaire.
+ * Les demandes arrivées avant ce suivi apparaissent en « (avant suivi) ».
+ */
+function rapportConversions() {
+  var classeur = SpreadsheetApp.getActiveSpreadsheet();
+  var feuille = classeur.getSheetByName('Leads');
+  if (!feuille || feuille.getLastRow() < 2) return;
+  var vals = feuille.getRange(1, 1, feuille.getLastRow(), feuille.getLastColumn()).getValues();
+  var col = {}; vals[0].forEach(function (t, i) { col[t] = i; });
+  var types = ['estimation', 'rendez-vous', 'estimation-commune', 'vente', 'visite', 'contact'];
+  var limite = Date.now() - 30 * 24 * 3600 * 1000, lignes = {}, pages = {};
+  for (var i = 1; i < vals.length; i++) {
+    var r = vals[i], type = String(r[col.type] || '');
+    if (types.indexOf(type) < 0) continue;
+    var source = col.source !== undefined && r[col.source] ? String(r[col.source]) : '(avant suivi)';
+    var recent = new Date(r[col.date]).getTime() > limite;
+    var cle = source + '|' + (col.campagne !== undefined ? String(r[col.campagne] || '') : '');
+    var l = lignes[cle] = lignes[cle] || { total: {}, recent: {} };
+    l.total[type] = (l.total[type] || 0) + 1;
+    if (recent) l.recent[type] = (l.recent[type] || 0) + 1;
+    if (type === 'estimation') {
+      var pg = col.page_entree !== undefined && r[col.page_entree] ? String(r[col.page_entree]) : '(avant suivi)';
+      pages[pg] = (pages[pg] || 0) + 1;
+    }
+  }
+  var out = classeur.getSheetByName('Conversions') || classeur.insertSheet('Conversions');
+  out.clear();
+  var tableau = [['Source', 'Campagne', 'Estimations (30 j)', 'Rappels demandés (30 j)', 'Estimations (total)', 'Rappels demandés (total)', 'Autres demandes (total)']];
+  Object.keys(lignes).sort(function (a, b) { return (lignes[b].total.estimation || 0) - (lignes[a].total.estimation || 0); }).forEach(function (k) {
+    var l = lignes[k], parts = k.split('|'), autres = 0;
+    Object.keys(l.total).forEach(function (t) { if (t !== 'estimation' && t !== 'rendez-vous') autres += l.total[t]; });
+    tableau.push([parts[0], parts[1], l.recent.estimation || 0, l.recent['rendez-vous'] || 0, l.total.estimation || 0, l.total['rendez-vous'] || 0, autres]);
+  });
+  out.getRange(1, 1, tableau.length, tableau[0].length).setValues(tableau);
+  var pg = [['Page d’entrée (estimations)', 'Estimations (total)']];
+  Object.keys(pages).sort(function (a, b) { return pages[b] - pages[a]; }).forEach(function (p) { pg.push([p, pages[p]]); });
+  out.getRange(tableau.length + 2, 1, pg.length, 2).setValues(pg);
+  out.getRange(1, 1, 1, tableau[0].length).setFontWeight('bold');
+  out.getRange(tableau.length + 2, 1, 1, 2).setFontWeight('bold');
+  out.setFrozenRows(1);
+  out.getRange(tableau.length + pg.length + 3, 1).setValue('Mis à jour le ' + Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm'));
+}
 
 function euros(n) { return Number(n).toLocaleString('fr-FR') + ' €'; }
 function reponse(t) { return ContentService.createTextOutput(t); }
