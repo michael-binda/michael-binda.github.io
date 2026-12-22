@@ -1,5 +1,5 @@
 {
- "mis_a_jour": "2026-12-22T20:47:43.790252+00:00",
+ "mis_a_jour": "2026-12-22T21:36:49.214991+00:00",
  "source": "https://weinvest.fr/conseillers/michael-binda-2278",
  "biens": [
   {
@@ -644,52 +644,6 @@
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
   },
   {
-   "slug": "1790-appartement-4-pieces-hettange-grande-va74641",
-   "url": "https://weinvest.fr/acheter/1790-appartement-4-pieces-hettange-grande-va74641",
-   "type": "Appartement",
-   "statut": "en_vente",
-   "badge": "Sous compromis",
-   "prix": 150000,
-   "cp": "57330",
-   "ville": "Hettange-Grande",
-   "surface": 52.3,
-   "chambres": 1,
-   "dpe": "D",
-   "photos": [
-    "https://cdn.weinvest.fr/catalog/properties/44424e1f-bb48-4079-8ce3-16784d4cb907/00-c3d11eff.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/44424e1f-bb48-4079-8ce3-16784d4cb907/01-19a64d91.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/44424e1f-bb48-4079-8ce3-16784d4cb907/02-e3d87823.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/44424e1f-bb48-4079-8ce3-16784d4cb907/03-dfea582c.jpg",
-    "https://cdn.weinvest.fr/catalog/properties/44424e1f-bb48-4079-8ce3-16784d4cb907/04-7f1d29bd.jpg"
-   ],
-   "titre": "Appartement 4 pièces à Hettange-Grande",
-   "date_publication": "2026-07-31T10:22:49.600Z",
-   "pieces": 4,
-   "annee": 1978,
-   "lat": 49.408126,
-   "lon": 6.165777,
-   "description": "Duplex meublé 53 m² (87 m² au sol) – Investissement locatif – Hettange-Grande\nSitué au 2ème étage, ce duplex meublé de 53 m² habitables (87 m² au sol) constitue une opportunité idéale pour un investissement locatif avec rentabilité immédiate.\nDescription du bien :\nAu premier niveau :\nSalon / salle à manger\nCuisine\nÀ l’étage :\n1 chambre\nSalle de bain\nEspace dressing\nAnnexes :\nPlace de parking privative\nCave privative\nInformations locatives :\nBien actuellement loué\nLoyer mensuel : 700 €\nCharges : 145 €\nÉléments techniques :\nChaudière collective gaz neuve (décembre 2024)\nChauffe-eau remplacé en 2023\n➡️ Duplex avec belle surface au sol offrant un bon équilibre entre rentabilité et attractivité locative.\nToute visite sera précédée d’une étude de financement.",
-   "caracteristiques": {
-    "Prix au m²": "2 868 €/m²",
-    "Surface habitable": "52,3 m²",
-    "Pièces": "4",
-    "Chambres": "1",
-    "Salles de bain": "1",
-    "Construction": "1978",
-    "État": "Bon état",
-    "Référence": "VA74641",
-    "Taxe foncière": "888 € / an",
-    "Copropriété": "Oui — 3 lots",
-    "Honoraires": "Consulter le barème"
-   },
-   "reference": "VA74641",
-   "prix_mention": "honoraires inclus",
-   "dpe_kwh": 215,
-   "ges_kg": 30,
-   "detail_lu": "2026-12-22T16:53:36.105417+00:00",
-   "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
-  },
-  {
    "slug": "675-appartement-4-pieces-gorcy-va73817",
    "url": "https://weinvest.fr/acheter/675-appartement-4-pieces-gorcy-va73817",
    "type": "Appartement",
@@ -949,6 +903,26 @@
    "ges_kg": 25,
    "detail_lu": "2026-12-22T16:53:36.105417+00:00",
    "premiere_vue": "2026-12-07T00:38:22.005796+00:00"
+  },
+  {
+   "slug": "1790-appartement-4-pieces-hettange-grande-va74641",
+   "url": "https://weinvest.fr/acheter/1790-appartement-4-pieces-hettange-grande-va74641",
+   "type": "Appartement",
+   "statut": "vendu",
+   "badge": null,
+   "prix": null,
+   "cp": "57330",
+   "ville": "Hettange-Grande",
+   "surface": 52.3,
+   "chambres": 1,
+   "dpe": "D",
+   "photos": [
+    "https://cdn.weinvest.fr/catalog/properties/44424e1f-bb48-4079-8ce3-16784d4cb907/00-309b0ac7.jpg"
+   ],
+   "premiere_vue": "2026-12-07T00:38:22.005796+00:00",
+   "pieces": 4,
+   "titre": "Appartement 4 pièces à Hettange-Grande",
+   "date_publication": "2026-07-31T10:22:49.600Z"
   },
   {
    "slug": "501-appartement-4-pieces-gorcy-va75500",
