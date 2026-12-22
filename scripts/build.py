@@ -25,6 +25,19 @@ BIENS = DATA["biens"]
 EN_VENTE = [b for b in BIENS if b["statut"] == "en_vente"]
 VENDUS = [b for b in BIENS if b["statut"] == "vendu"]
 NOM, TEL, VILLE = C["nom"], C["telephone"], C["ville"]
+
+
+def par_commune(biens):
+    """Ventes de la ville principale d'abord, puis une vente par commune à tour de rôle."""
+    rang, vus = {}, {}
+    for b in biens:
+        vus[b["ville"]] = vus.get(b["ville"], 0) + 1
+        rang[b["slug"]] = vus[b["ville"]]
+    return sorted(biens, key=lambda b: (b["ville"].lower() != VILLE.lower(), rang[b["slug"]]))
+
+
+VENDUS = par_commune(VENDUS)
+VENDUS_VILLE = sum(b["ville"].lower() == VILLE.lower() for b in VENDUS)
 TEL_HREF = "tel:" + C["telephone_e164"]
 PAGES = []  # (chemin, priorité) pour le sitemap
 PHOTO = B + "/assets/michael-web.jpg"      # portrait allégé pour le site (michael.jpg reste la source HD des visuels)
@@ -330,8 +343,12 @@ METHODE = [
 def avis_block():
     google = (f'<a class="btn btn-dark" href="{e(C["google_avis_url"])}" target="_blank" rel="noopener">Laisser un avis Google</a>'
               if C.get("google_avis_url") else "")
-    return f"""<div class="panel center reveal"><p class="kicker">Avis clients</p><h2>Des avis certifiés, vérifiés par un tiers</h2>
-<p class="lead">Mes avis sont collectés et contrôlés par Opinion System, organisme indépendant : seuls de vrais clients peuvent s’exprimer.</p>
+    note = ""
+    if C.get("google_note") and C.get("google_avis_nombre"):
+        note = (f'<p class="lead"><strong>{e(C["google_note"])}/5 sur Google</strong>, d’après {C["google_avis_nombre"]} avis clients '
+                f'({e(C["google_avis_date"])}). <a class="link" href="{e(C["google_fiche_url"])}" target="_blank" rel="noopener">Lire les avis sur Google</a></p>\n')
+    return f"""<div class="panel center reveal"><p class="kicker">Avis clients</p><h2>Ce que mes clients pensent de mon travail</h2>
+{note}<p>Je recueille aussi des avis contrôlés par Opinion System, organisme indépendant.</p>
 <p><iframe src="https://www.opinionsystem.fr/company_rating.php?company_id={e(C['opinion_system_id'])}&professional_activity_id=0&language=fr-FR&text_color=000000"
 title="Avis certifiés Opinion System" width="300" height="22" loading="lazy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" style="border:0;max-width:100%"></iframe></p>
 {google}</div>"""
@@ -382,7 +399,7 @@ def home():
   <div class="stat"><b data-count="{len(VENDUS)}">{len(VENDUS)}</b><span>biens vendus</span></div>
   <div class="stat"><b data-count="{len(EN_VENTE)}">{len(EN_VENTE)}</b><span>biens actuellement en vente</span></div>
   <div class="stat"><b data-count="{len(COMMUNES)}">{len(COMMUNES)}</b><span>communes couvertes</span></div>
-  <div class="stat"><b data-count="{PRIX['secteur']['maison']['ventes'] + PRIX['secteur']['appartement']['ventes']}">0</b><span>ventes locales analysées</span></div>
+  <div class="stat"><b data-count="{PRIX['secteur']['maison']['ventes'] + PRIX['secteur']['appartement']['ventes']}">{nb(PRIX['secteur']['maison']['ventes'] + PRIX['secteur']['appartement']['ventes'])}</b><span>ventes locales analysées</span></div>
 </div></div></section>
 
 <section class="section"><div class="wrap">
@@ -406,7 +423,7 @@ def home():
 </div></section>
 
 <section class="section"><div class="wrap">
-  <div class="head-row"><div><p class="kicker reveal">La preuve par l’exemple</p><h2 class="reveal">{len(VENDUS)} biens déjà vendus</h2></div>
+  <div class="head-row"><div><p class="kicker reveal">La preuve par l’exemple</p><h2 class="reveal">{len(VENDUS)} biens déjà vendus{f", dont {VENDUS_VILLE} à {VILLE}" if VENDUS_VILLE > 1 else ""}</h2></div>
   <a class="btn btn-ghost reveal" href="{u('/vendus/')}">Voir toutes les ventes <span class="arrow">→</span></a></div>
 </div>
 <div class="marquee reveal"><div class="marquee-track">{sold}{sold}</div></div></section>
@@ -418,7 +435,10 @@ def home():
   <div>{bars(10)}<p class="source">Source : Demandes de valeurs foncières (DVF), data.gouv.fr — ventes {ANNEES}.</p></div>
 </div></section>
 
-<section class="section"><div class="wrap">{avis_block()}</div></section>
+<section class="section"><div class="wrap">
+  <div class="reveal" style="margin-bottom:40px"><h2>Vous cherchez un professionnel de l’immobilier à {VILLE} ?</h2>
+  <p class="lead">Je suis {NOM}, conseiller immobilier indépendant du réseau We Invest. J’accompagne les vendeurs et les acheteurs à {VILLE} et dans {len(COMMUNES) - 1} communes voisines. J’ai déjà vendu {len(VENDUS)} biens dans le secteur.</p></div>
+  {avis_block()}</div></section>
 
 <section class="section section-white"><div class="wrap">
   <div class="center"><p class="kicker reveal">Questions fréquentes</p><h2 class="reveal">Ce que les vendeurs me demandent</h2></div>
@@ -428,7 +448,7 @@ def home():
 """
     faq_ld = {"@context": "https://schema.org", "@type": "FAQPage",
               "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
-    page("/", f"Agent immobilier à {VILLE} – Estimation gratuite | {NOM}",
+    page("/", f"Conseiller immobilier à {VILLE} – Estimation gratuite | {NOM}",
          short(f"Vendez votre maison ou appartement à {VILLE} et environs avec {NOM}, conseiller We Invest. Estimation gratuite en 2 minutes, {len(VENDUS)} biens vendus."),
          body, jsonld=[AGENT_LD, WEBSITE_LD, faq_ld], priority="1.0", lastmod=DATA["mis_a_jour"], preload_img=PHOTO)
 
@@ -730,7 +750,7 @@ def contact():
 <p class="muted">Vous préférez connaître d’abord la valeur de votre bien ? <a class="link" href="{u('/estimation/')}">Estimation en ligne →</a></p></div>
 <div class="panel reveal">{lead_form('contact', 'Écrivez-moi', 'Envoyer ma demande')}</div>
 </div></section>"""
-    page("/contact/", f"Contact – {NOM}, agent immobilier à {VILLE}",
+    page("/contact/", f"Contact – {NOM}, conseiller immobilier à {VILLE}",
          f"Contactez {NOM}, conseiller immobilier We Invest à {VILLE} : {TEL}. Réponse sous 24 h ouvrées.",
          body, active="/contact/", jsonld=[AGENT_LD, breadcrumb(("Accueil", "/"), ("Contact", "/contact/"))], priority="0.7")
 
