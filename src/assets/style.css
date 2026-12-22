@@ -462,3 +462,10 @@ body:has(#estimation) .mobile-bar .btn-cta { display: none; }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 1000; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; text-decoration: none; }
 .skip:focus { top: 12px; }
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+/* Fiche « l'essentiel en bref » (page conseiller immobilier) */
+.faits{margin:18px 0 24px}
+.faits div{display:grid;grid-template-columns:130px 1fr;gap:16px;padding:12px 0;border-bottom:1px solid rgba(23,44,64,.14)}
+.faits dt{font-weight:600}
+.faits dd{margin:0}
+@media (max-width:520px){.faits div{grid-template-columns:1fr;gap:2px}}

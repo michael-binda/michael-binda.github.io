@@ -256,7 +256,7 @@ def page(path, title, description, body, active="", jsonld=None, scripts="", pri
     <div><img class="footer-logo" src="{u('/assets/logo-weinvest-blanc.png')}" alt="We Invest" width="170" height="44" loading="lazy">
       <p class="brand-name">{NOM}</p><p>Conseiller en immobilier We Invest France<br>{C['code_postal']} {VILLE} et environs</p>
       <p><a href="{TEL_HREF}"><strong>{TEL}</strong></a></p></div>
-    <div><h2 class="footer-h">Le site</h2><ul>{''.join(f'<li><a href="{u(h)}">{t}</a></li>' for h, t in NAV)}<li><a href="{u('/estimation/')}">Estimer mon bien</a></li></ul></div>
+    <div><h2 class="footer-h">Le site</h2><ul>{''.join(f'<li><a href="{u(h)}">{t}</a></li>' for h, t in NAV)}<li><a href="{u('/estimation/')}">Estimer mon bien</a></li><li><a href="{u(f'/conseiller-immobilier-{slugify(VILLE)}/')}">Conseiller immobilier à {VILLE}</a></li></ul></div>
     <div><h2 class="footer-h">Estimation par commune</h2><ul>{towns}</ul></div>
     <div><h2 class="footer-h">Informations</h2><ul>
       <li><a href="{e(C['bareme_url'])}" target="_blank" rel="noopener">Barème d’honoraires (PDF)</a></li>
@@ -437,7 +437,8 @@ def home():
 
 <section class="section"><div class="wrap">
   <div class="reveal" style="margin-bottom:40px"><h2>Vous cherchez un professionnel de l’immobilier à {VILLE} ?</h2>
-  <p class="lead">Je suis {NOM}, conseiller immobilier indépendant du réseau We Invest. J’accompagne les vendeurs et les acheteurs à {VILLE} et dans {len(COMMUNES) - 1} communes voisines. J’ai déjà vendu {len(VENDUS)} biens dans le secteur.</p></div>
+  <p class="lead">Je suis {NOM}, conseiller immobilier indépendant du réseau We Invest. J’accompagne les vendeurs et les acheteurs à {VILLE} et dans {len(COMMUNES) - 1} communes voisines. J’ai déjà vendu {len(VENDUS)} biens dans le secteur.</p>
+  <p><a class="link" href="{u(f'/conseiller-immobilier-{slugify(VILLE)}/')}">Mon activité, mes ventes et les prix à {VILLE} →</a></p></div>
   {avis_block()}</div></section>
 
 <section class="section section-white"><div class="wrap">
@@ -755,6 +756,82 @@ def contact():
          body, active="/contact/", jsonld=[AGENT_LD, breadcrumb(("Accueil", "/"), ("Contact", "/contact/"))], priority="0.7")
 
 
+def conseiller_ville():
+    """Page de référence : répond à « je cherche un agent / conseiller immobilier à Longwy » avec des faits vérifiables."""
+    chemin = f"/conseiller-immobilier-{slugify(VILLE)}/"
+    d = next((x for n, _, x in COMMUNES if n == VILLE), None) or {}
+    maison, appart = d.get("maison"), d.get("appartement")
+    par_ville = {}
+    for b in VENDUS:
+        par_ville[b["ville"]] = par_ville.get(b["ville"], 0) + 1
+    villes = sorted(par_ville.items(), key=lambda x: (x[0] != VILLE, -x[1], x[0]))
+    voisines = [n for n, _, _ in COMMUNES if n != VILLE]
+    faits = [
+        ("Statut", f"Agent commercial immobilier indépendant, RSAC n° {C['rsac']}, mandataire du réseau We Invest France"),
+        ("Secteur", f"{VILLE} ({C['code_postal']}) et {len(voisines)} communes : {', '.join(voisines)}"),
+        ("Services", "Estimation gratuite, vente et achat de maisons, d’appartements et de terrains"),
+        ("Biens vendus", f"{len(VENDUS)}, dont {VENDUS_VILLE} à {VILLE}"),
+        ("Avis Google", f"{C['google_note']}/5 d’après {C['google_avis_nombre']} avis ({C['google_avis_date']})"),
+        ("Honoraires", "Barème We Invest France, dus uniquement en cas de vente"),
+        ("Téléphone", TEL),
+    ]
+    prix = ""
+    if maison and appart:
+        prix = f"""<section class="section section-white"><div class="wrap">
+<p class="kicker reveal">Le marché local</p><h2 class="reveal">Quels sont les prix de l’immobilier à {VILLE} ?</h2>
+<p class="lead reveal">À {VILLE}, le prix médian est de {nb(maison['median'])} €/m² pour une maison et de {nb(appart['median'])} €/m² pour un appartement, d’après {maison['ventes'] + appart['ventes']} ventes enregistrées entre {PRIX['annees'][0]} et {PRIX['annees'][-1]}.</p>
+<p class="reveal">La moitié des maisons s’est vendue entre {nb(maison['bas'])} et {nb(maison['haut'])} €/m², et la moitié des appartements entre {nb(appart['bas'])} et {nb(appart['haut'])} €/m². L’état, l’emplacement et les prestations expliquent ces écarts.</p>
+<p class="reveal"><a class="link" href="{u('/' + commune_slug(VILLE) + '/')}">Voir le détail des prix à {VILLE} →</a></p>
+<p class="source">Source : Demandes de valeurs foncières (DVF), data.gouv.fr — ventes {ANNEES}.</p></div></section>"""
+    choix = [
+        ("search", "Vérifiez son statut", "Un agent immobilier détient sa propre carte professionnelle. Un conseiller mandataire est inscrit au RSAC et travaille sous la carte de son réseau. Demandez ces numéros."),
+        ("pin", "Regardez ses ventes locales", "Demandez quels biens il a vendus dans votre commune ou à proximité, et comment il a fixé leur prix."),
+        ("user", "Lisez ses avis", "Regardez la note, mais aussi le nombre d’avis, leur date et ce que racontent les clients."),
+        ("doc", "Comparez les honoraires", "Demandez le barème écrit, ce qu’il comprend et à quel moment les honoraires sont dus."),
+    ]
+    faq = [
+        (f"Quel conseiller immobilier contacter à {VILLE} ?",
+         f"{NOM} est conseiller immobilier indépendant We Invest à {VILLE}. Il a vendu {len(VENDUS)} biens dans le secteur et obtient {C['google_note']}/5 sur Google, d’après {C['google_avis_nombre']} avis ({C['google_avis_date']}). Comparez toujours plusieurs professionnels avant de choisir."),
+        ("Quelle est la différence entre un agent immobilier et un conseiller immobilier indépendant ?",
+         "L’agent immobilier détient sa propre carte professionnelle. Le conseiller indépendant est un agent commercial inscrit au RSAC, qui exerce sous la carte professionnelle de son réseau. Dans les deux cas, un mandat écrit est nécessaire pour vendre votre bien."),
+        (f"Combien coûte une estimation immobilière à {VILLE} ?",
+         "Elle est gratuite et sans engagement, en ligne comme sur place."),
+        (f"Peut-on vendre à un acheteur frontalier depuis {VILLE} ?",
+         "Oui. Le bassin de Longwy attire des actifs qui travaillent au Luxembourg et en Belgique. La présentation du bien, sa diffusion et l’étude de financement sont adaptées à ces acheteurs."),
+        ("Dans quelles communes intervenez-vous ?",
+         f"À {VILLE}, " + ", ".join(voisines[:-1]) + f" et {voisines[-1]}, ainsi que dans les communes proches sur demande."),
+    ]
+    body = f"""<section class="page-hero"><div class="wrap split">
+<div><p class="kicker">{C['code_postal']} {VILLE} et environs</p>
+<h1>Conseiller immobilier à {VILLE}</h1>
+<p class="lead">Vous cherchez un agent ou un conseiller immobilier à {VILLE} ? Je suis {NOM}, conseiller indépendant du réseau We Invest. J’estime et je vends des maisons, des appartements et des terrains à {VILLE} et dans les communes voisines.</p>
+<p><a class="btn btn-cta" href="{u('/estimation/')}">Estimer mon bien <span class="arrow">→</span></a> &nbsp; <a class="btn btn-ghost" href="{TEL_HREF}">{TEL}</a></p>
+<h2 style="font-size:1.6rem;margin-top:40px">L’essentiel en bref</h2>
+<dl class="faits">{''.join(f'<div><dt>{t}</dt><dd>{e(v)}</dd></div>' for t, v in faits)}</dl>
+<p><a class="link" href="{e(C['google_fiche_url'])}" target="_blank" rel="noopener">Lire les avis sur Google</a> &nbsp; <a class="link" href="{e(C['bareme_url'])}" target="_blank" rel="noopener">Barème d’honoraires (PDF)</a></p></div>
+<div class="hero-photo reveal" style="max-width:440px;margin-left:auto"><img src="{e(PHOTO)}" alt="{NOM}, conseiller immobilier We Invest à {VILLE}" width="800" height="1200"></div>
+</div></section>
+{prix}
+<section class="section"><div class="wrap">
+<p class="kicker reveal">Mes résultats</p><h2 class="reveal">{len(VENDUS)} biens vendus à {VILLE} et dans les environs</h2>
+<p class="lead reveal">{', '.join(f'{e(v)} ({n})' for v, n in villes)}.</p>
+<div class="grid g4" style="margin-top:30px">{''.join(card(b, i % 4 * 70) for i, b in enumerate(VENDUS[:4]))}</div>
+<p style="margin-top:26px"><a class="link" href="{u('/vendus/')}">Voir toutes les ventes →</a></p></div></section>
+<section class="section section-white"><div class="wrap">
+<p class="kicker reveal">Bien choisir</p><h2 class="reveal">Comment choisir un professionnel de l’immobilier à {VILLE} ?</h2>
+<div class="grid g4" style="margin-top:36px">{''.join(f'<div class="feature reveal" style="--d:{i * 80}ms">{ico(ic)}<h3>{t}</h3><p>{x}</p></div>' for i, (ic, t, x) in enumerate(choix))}</div></div></section>
+<section class="section"><div class="wrap">
+<div class="center"><p class="kicker reveal">Questions fréquentes</p><h2 class="reveal">Vendre ou acheter à {VILLE}</h2></div>
+<div class="faq reveal">{''.join(f'<details><summary>{q}</summary><p>{a}</p></details>' for q, a in faq)}</div></div></section>
+{cta_band()}"""
+    faq_ld = {"@context": "https://schema.org", "@type": "FAQPage",
+              "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]}
+    page(chemin, f"Conseiller immobilier à {VILLE} ({C['code_postal']}) : avis, ventes et prix",
+         short(f"{NOM}, conseiller immobilier We Invest à {VILLE} : {len(VENDUS)} biens vendus, {C['google_note']}/5 sur Google. Prix au m², secteur et conseils pour choisir."),
+         body, jsonld=[AGENT_LD, faq_ld, breadcrumb(("Accueil", "/"), (f"Conseiller immobilier à {VILLE}", chemin))],
+         priority="0.9", lastmod=DATA["mis_a_jour"], preload_img=PHOTO)
+
+
 def commune_pages():
     for nom, code, d in COMMUNES:
         mes_ventes = [b for b in VENDUS if b["ville"].lower() == nom.lower()]
@@ -885,6 +962,7 @@ def main():
     vendre()
     a_propos()
     contact()
+    conseiller_ville()
     commune_pages()
     legal()
     extras()
